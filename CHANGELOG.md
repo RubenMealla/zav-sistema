@@ -1,6 +1,6 @@
 # Cambios de ZAV
 
-## 1.1.1 — preparación de publicación
+## 1.1.1 — publicación autorizada 2026-12-13
 
 - Selección de fotografías con vista previa, estado de carga, deshacer y recuperación ante errores en familias y productos.
 - Retiro de formularios, funciones y dependencias sin uso; se conservan los módulos operativos y el historial.
@@ -15,7 +15,7 @@
 
 - Cierre de avisos transitivos de Expo: Expo Splash Screen 57.0.12, decode-uri-component 0.5.1 con adaptación CJS/ESM de query-string y minimatch 11.0.10 acotado a fingerprint. Auditoría del lockfile resuelto: 0 avisos. Se añaden regresiones y Blueprint exclusivo de QA con base nueva y cuentas sintéticas.
 
-La versión preparada es `1.1.1`, build `10109`, pendiente de QA, aprobación e integración. La candidata `1.1.1-rc.4`, build `10108`, se conserva como evidencia. La rc.3/10107 queda como antecedente. La candidata anterior `1.1.1-rc.2`/`10106` y sus evidencias se conservan. No sustituye la versión estable hasta la revisión y aprobación del propietario.
+La versión 1.1.1 con build QA 10109 superó las siete ejecuciones de CI y las pruebas manuales del propietario. La compilación oficial utiliza el contador 10110, sin cambios funcionales adicionales. No incorpora migraciones nuevas. Las candidatas rc.2/10106, rc.3/10107 y rc.4/10108 y sus evidencias se conservan. La integración y la disponibilidad del APK firmado se acreditan en la Release v1.1.1.
 
 ## 1.1.0 — 2026-11-04
 

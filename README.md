@@ -4,7 +4,7 @@ Sistema web y móvil para la gestión de productos terminados, pedidos y distrib
 
 ## Estado de esta revisión
 
-La versión estable publicada es **1.1.0**. Esta rama prepara **1.1.1** (Android/iOS build **10109**, preparación de publicación), pendiente de revisión antes de fusionarse o publicarse. Incluye limpieza de código sin uso, controles de credenciales y mejoras en selección y previsualización de fotografías.
+Esta revisión corresponde a **1.1.1** (Android/iOS build **10110**), aprobada para publicación por el propietario. La publicación efectiva se acredita en [GitHub Releases](https://github.com/RubenMealla/zav-sistema/releases). Incluye limpieza de código sin uso, controles de credenciales y mejoras en selección y previsualización de fotografías.
 
 La configuración de cada aplicación se explica en [Entornos y archivos privados](docs/desarrollo/entornos.md). Solo se publican plantillas `.env.example`; los archivos reales permanecen ignorados. Ejecutar `pnpm security:files`, `pnpm version:check` y las comprobaciones indicadas más adelante.
 
@@ -70,13 +70,13 @@ Las versiones efectivas de dependencias se encuentran en los archivos `package.j
 
 ## Versiones de los componentes
 
-La primera línea estable se versiona de forma independiente:
+Los componentes de esta revisión se versionan de forma coordinada:
 
-| Componente | Versión estable | Fuente |
+| Componente | Versión de esta revisión | Fuente |
 |---|---|---|
-| ZAV Web | **1.1.0** | `apps/web/package.json` |
-| ZAV API | **1.1.0** | `apps/api/package.json` |
-| ZAV Vendedor (Android) | **1.1.0** · compilación **10104** | `apps/mobile/package.json` y `apps/mobile/app.json` |
+| ZAV Web | **1.1.1** | `apps/web/package.json` |
+| ZAV API | **1.1.1** | `apps/api/package.json` |
+| ZAV Vendedor (Android) | **1.1.1** · compilación **10110** | `apps/mobile/package.json` y `apps/mobile/app.json` |
 
 La API expone `GET /api/v1/version`. El prefijo `/api/v1` identifica el contrato HTTP y no debe confundirse con la versión del paquete. Desde 1.1.0 se sincronizan las versiones de raíz, API, web, móvil y contratos; `pnpm version:check` comprueba su coherencia.
 

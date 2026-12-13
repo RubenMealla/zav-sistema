@@ -1,0 +1,40 @@
+name: 09 · Respaldo Git de publicación
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/respaldo-git-publicacion.yml"
+permissions:
+  contents: read
+jobs:
+  verificar-respaldo:
+    if: github.repository == 'RubenMealla/zav-sistema' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'mantenimiento/limpieza-seguridad-imagenes'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Crear y verificar copia completa de referencias Git
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          anterior=e2a9d19b6accdcc23f026a1e8c9197bd4b587b3e
+          test "$(git rev-parse refs/remotes/origin/respaldo/main-1.1.0-20261213)" = "$anterior"
+          mkdir -p "$RUNNER_TEMP/zav-respaldo"
+          carpeta="$RUNNER_TEMP/zav-respaldo"
+          git show-ref > "$carpeta/referencias.txt"
+          git bundle create "$carpeta/zav-repositorio-completo.bundle" --all
+          git bundle verify "$carpeta/zav-repositorio-completo.bundle"
+          git clone --mirror "$carpeta/zav-repositorio-completo.bundle" "$RUNNER_TEMP/zav-restaurado.git"
+          git -C "$RUNNER_TEMP/zav-restaurado.git" fsck --full --no-reflogs
+          git -C "$RUNNER_TEMP/zav-restaurado.git" cat-file -e "$anterior^{commit}"
+          test "$(git -C "$RUNNER_TEMP/zav-restaurado.git" rev-parse refs/remotes/origin/respaldo/main-1.1.0-20261213)" = "$anterior"
+          (cd "$carpeta" && sha256sum zav-repositorio-completo.bundle > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-git-previo-1.1.1
+          path: ${{ runner.temp }}/zav-respaldo/
+          if-no-files-found: error
+          retention-days: 90
