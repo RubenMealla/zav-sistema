@@ -1,6 +1,6 @@
 # Continuidad del desarrollo ZAV
 
-## Estado al 12 de diciembre de 2026
+## Estado anterior al lote de seguridad (12 de diciembre de 2026)
 
 - Producción: 1.1.0, build 10104, `main` en `e2a9d19b6accdcc23f026a1e8c9197bd4b587b3e`.
 - Rama autorizada: `mantenimiento/limpieza-seguridad-imagenes`, [PR #77](https://github.com/RubenMealla/zav-sistema/pull/77) en borrador. Candidata de este lote: 1.1.1-rc.3, Android/iOS 10107. No publicada.
@@ -28,3 +28,11 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 - `38e5141`: selector de fotografías.
 - `e43f798`: parches compatibles y rc.2; APK 10106.
 - `ab73c00`: corrección de encaje de fotografía; cinco workflows aprobados y compilación Android cancelada. Véase [informe anterior](informes/limpieza-seguridad-1.1.1.md).
+
+## Lote de seguridad rc.4 (12 de diciembre de 2026)
+
+- Base comprobada: `bc28dc4a1a16c2138e46f8326d61c314f58a8aa8`; main permanece en `e2a9d19`. Sexto commit de la rama; quedan cuatro de diez. Candidata 1.1.1-rc.4, Android/iOS 10108. No publicada ni fusionada.
+- Se resolvió el lockfile en Vercel Sandbox temporal, Node 24.24.0 y pnpm 12.4.2, con red acotada a GitHub y npm, sin credenciales de producción. `pnpm install --lockfile-only --ignore-scripts` y `git diff --check` aprobados. Blob del lockfile: `73ffecce7a4c2064d9638852fd7a8bdd83f11dfa`. Se verificó identidad del blob entre sandbox y GitHub antes de publicar.
+- Next.js y eslint-config-next 16.4.5; Expo 57.0.34, Expo Constants 57.0.25 y Expo Router 57.0.32; overrides acotados a cross-spawn 7.0.6 → 7.1.1, ws 7.5.13 → 7.5.14 y 8.21.3 → 8.23.0, node-forge 1.4.3 → 1.4.4, terser 5.51.2 → 5.51.3. Sin cambios de contratos ni migraciones.
+- Auditoría anterior [49063467428](https://github.com/RubenMealla/zav-sistema/actions/runs/49063467428): 23 avisos (1 crítico, 6 altos, 15 moderados, 1 bajo). Auditoría sobre lockfile resuelto: 8 (0 críticos, 1 alto, 7 moderados, 0 bajos). Persisten decode-uri-component 0.2.2, uuid 7.0.3, glob 13.0.6 y minimatch 10.2.6. No se fuerza una sustitución incompatible de CommonJS por ESM ni saltos mayores de herramientas Expo. Resolver o evaluar exposición real antes de integrar; no ocultar avisos. Se emitieron avisos de peer dependencies y dependencias obsoletas en la resolución; verificar en CI.
+- Pruebas anteriores de rc.3: API, web, móvil, seguridad de archivos y recuperación aprobadas; no atribuirlas a rc.4. Nuevas ejecuciones por SHA necesarias. Render QA sigue en rama histórica; aislamiento Neon y APK físico pendientes. No se modificó producción.

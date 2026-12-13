@@ -11,7 +11,9 @@
 - Protección de migraciones de desarrollo contra destinos remotos no confirmados y parámetros de conexión que puedan cambiar el destino.
 - Validación compartida del origen de API para Android QA y CI; el APK release solo se compila desde `main` con versión estable.
 
-La candidata actual es `1.1.1-rc.3`, build `10107`. La candidata anterior `1.1.1-rc.2`/`10106` y sus evidencias se conservan. No sustituye la versión estable hasta la revisión y aprobación del propietario.
+- Parches adicionales: Next.js y ESLint 16.4.5, Expo 57.0.34, Expo Router 57.0.32, Expo Constants 57.0.25 y overrides acotados de cross-spawn, ws, node-forge y terser. Auditoría del lockfile resuelto: 23 → 8 avisos (0 críticos, 1 alto, 7 moderados); se conservan los avisos de Expo pendientes en #72.
+
+La candidata actual es `1.1.1-rc.4`, build `10108`. La rc.3/10107 queda como antecedente. La candidata anterior `1.1.1-rc.2`/`10106` y sus evidencias se conservan. No sustituye la versión estable hasta la revisión y aprobación del propietario.
 
 ## 1.1.0 — 2026-11-04
 

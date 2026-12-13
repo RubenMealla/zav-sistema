@@ -4,7 +4,7 @@ Sistema web y móvil para la gestión de productos terminados, pedidos y distrib
 
 ## Estado de esta revisión
 
-La versión estable publicada es **1.1.0**. Esta rama prepara **1.1.1-rc.3** (Android/iOS build **10107**), pendiente de revisión antes de fusionarse o publicarse. Incluye limpieza de código sin uso, controles de credenciales y mejoras en selección y previsualización de fotografías.
+La versión estable publicada es **1.1.0**. Esta rama prepara **1.1.1-rc.4** (Android/iOS build **10108**), pendiente de revisión antes de fusionarse o publicarse. Incluye limpieza de código sin uso, controles de credenciales y mejoras en selección y previsualización de fotografías.
 
 La configuración de cada aplicación se explica en [Entornos y archivos privados](docs/desarrollo/entornos.md). Solo se publican plantillas `.env.example`; los archivos reales permanecen ignorados. Ejecutar `pnpm security:files`, `pnpm version:check` y las comprobaciones indicadas más adelante.
 
@@ -56,7 +56,7 @@ Desde 1.1.0 se añaden familia, producto comercial, fotografías y operaciones d
 
 | Capa | Tecnologías principales |
 |---|---|
-| Web | Next.js 16.4.1, React 19.2.8, TypeScript |
+| Web | Next.js 16.4.5, React 19.2.8, TypeScript |
 | Móvil | React Native 0.86.3, Expo SDK 57, Expo Router, TypeScript |
 | Mapas móvil | MapLibre React Native, OpenFreeMap, expo-location |
 | API | NestJS 12, Node.js 24, TypeScript, TypeORM |
