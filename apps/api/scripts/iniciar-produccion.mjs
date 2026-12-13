@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { MIGRACIONES_ZAV } from './migraciones.mjs';
+import { validarDestinoDevelopment } from './destino-development.mjs';
 
 async function migrarDevelopment() {
   if (process.env.ZAV_ENTORNO !== 'development') return;
@@ -7,6 +8,7 @@ async function migrarDevelopment() {
     throw new Error('DATABASE_URL no está configurada para el backend development.');
   }
 
+  validarDestinoDevelopment(process.env);
   const dataSource = new DataSource({
     type: 'postgres',
     url: process.env.DATABASE_URL,

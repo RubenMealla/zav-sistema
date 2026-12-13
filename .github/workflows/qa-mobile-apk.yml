@@ -79,13 +79,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$BUILD_CHANNEL" = "qa" ]; then
-            case "$EXPO_PUBLIC_API_BASE_URL" in
-              https://zav-api-2026.onrender.com* )
-                echo "::error::El APK QA no puede conectar con produccion."; exit 1 ;;
-              http://*|https://* ) ;;
-              * ) echo "::error::URL de QA invalida."; exit 1 ;;
-            esac
+          node --input-type=module <<'NODE'
+          import { validarOrigenApi } from './apps/mobile/src/lib/direccion-api.ts';
+          const canal = process.env.BUILD_CHANNEL;
+          if (!['qa', 'release'].includes(canal)) throw new Error('Canal Android inválido');
+          const origen = validarOrigenApi(process.env.EXPO_PUBLIC_API_BASE_URL ?? '', canal === 'qa');
+          if (canal === 'release' && (process.env.GITHUB_REF !== 'refs/heads/main' || origen !== 'https://zav-api-2026.onrender.com')) {
+            throw new Error('Release Android requiere main y el origen productivo canónico.');
+          }
+          NODE
+          if [ "$BUILD_CHANNEL" = "release" ]; then
+            node scripts/verificar-version.mjs --estable
           fi
           VERSION="$(node -p "require('./apps/mobile/app.json').expo.version")"
           BUILD_CODE="$(node -p "require('./apps/mobile/app.json').expo.android.versionCode")"

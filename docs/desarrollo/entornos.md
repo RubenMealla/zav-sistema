@@ -26,3 +26,9 @@ Render y Vercel reciben sus valores mediante la configuración del servicio. En 
 - `knip.json` identifica scripts operativos y sustituciones de Metro. Los módulos nativos `@expo/ui`, `expo-glass-effect`, `expo-symbols` y fuentes se conservan para Expo Router y el enlace nativo. `expo-updates` es una referencia inferida por el analizador, no una dependencia utilizada por la aplicación.
 
 Un escaneo sin hallazgos no demuestra ausencia absoluta de secretos. Si se confirma una filtración, revocar o rotar la credencial afectada y revisar accesos; borrar un archivo del último commit no elimina su historial. Nunca copiar credenciales a informes, Issues o capturas.
+
+## Cierre de mantenimiento y QA remoto
+
+Las migraciones manuales de desarrollo y el arranque automático con `ZAV_ENTORNO=development` aceptan conexiones locales de loopback. Para una conexión remota, configurar `ZAV_DATABASE_HOST_DESARROLLO` con el hostname exacto de la rama QA previamente comprobada en Neon (incluido el sufijo pooler si se utiliza). No es una credencial. La comprobación no demuestra por sí misma la identidad de una rama: contrastar el endpoint en Neon y Render antes de configurar o ejecutar. No usar un host productivo. No pasar parámetros que sustituyan el destino en la URL.
+
+El APK QA permite HTTPS remoto y HTTP únicamente sobre IP privada con puerto; su validador se utiliza también antes de compilar en CI. El canal release requiere `main`, versión estable y origen productivo canónico. Las pruebas Android automatizadas mantienen su PostgreSQL desechable. Los APK y sus evidencias siguen separados por canal y compilación.

@@ -1,0 +1,49 @@
+name: 08 · Auditoría — Dependencias
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "apps/*/package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/auditoria-dependencias.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  auditar:
+    name: Auditar dependencias de producción
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Auditar lockfile y registrar resultado sin excepciones
+        shell: bash
+        run: |
+          set +e
+          pnpm audit --prod --json > auditoria-dependencias.json
+          estado=$?
+          printf 'commit=%s\nrun_id=%s\naudit_exit=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$estado" > auditoria-resumen.txt
+          cat auditoria-resumen.txt
+          exit "$estado"
+      - name: Conservar informe de auditoría incluso con avisos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-dependencias-${{ github.run_id }}
+          path: |
+            auditoria-dependencias.json
+            auditoria-resumen.txt
+          if-no-files-found: error
+          retention-days: 30

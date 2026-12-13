@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { MIGRACIONES_ZAV } from './migraciones.mjs';
+import { validarDestinoDevelopment } from './destino-development.mjs';
 
 // Proteccion adicional: no es posible identificar la rama de Neon con SELECT.
 // Comprobar en el panel Connect que DATABASE_URL pertenece a development.
@@ -26,6 +27,7 @@ if (process.argv.slice(2).join(' ') !== '--aplicar-development') {
   });
 
   try {
+    validarDestinoDevelopment(process.env);
     await dataSource.initialize();
     const ejecutadas = await dataSource.runMigrations();
     console.log('Migraciones ejecutadas:', ejecutadas.length);

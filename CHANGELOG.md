@@ -8,7 +8,10 @@
 - Credenciales sintéticas de CI generadas por ejecución y revisión del historial con valores redactados.
 - Actualización compatible de Next.js, NestJS y dependencias transitivas de seguridad. Los avisos pendientes de Expo se registran en el issue #72.
 
-La candidata actual es `1.1.1-rc.2`, build `10106`. No sustituye la versión estable hasta la revisión y aprobación del propietario.
+- Protección de migraciones de desarrollo contra destinos remotos no confirmados y parámetros de conexión que puedan cambiar el destino.
+- Validación compartida del origen de API para Android QA y CI; el APK release solo se compila desde `main` con versión estable.
+
+La candidata actual es `1.1.1-rc.3`, build `10107`. La candidata anterior `1.1.1-rc.2`/`10106` y sus evidencias se conservan. No sustituye la versión estable hasta la revisión y aprobación del propietario.
 
 ## 1.1.0 — 2026-11-04
 
