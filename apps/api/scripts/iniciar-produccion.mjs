@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { MIGRACIONES_ZAV } from './migraciones.mjs';
 import { validarDestinoDevelopment } from './destino-development.mjs';
 
-async function migrarDevelopment() {
+async function migrarDevelopment(sembrarQa) {
   if (process.env.ZAV_ENTORNO !== 'development') return;
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL no está configurada para el backend development.');
@@ -25,13 +25,21 @@ async function migrarDevelopment() {
     const ejecutadas = await dataSource.runMigrations();
     console.log(`Migraciones development ejecutadas: ${ejecutadas.length}`);
     for (const migracion of ejecutadas) console.log(` - ${migracion.name}`);
+    if (sembrarQa) await sembrarQa(dataSource, process.env);
   } finally {
     await dataSource.destroy();
   }
 }
 
 try {
-  await migrarDevelopment();
+  let sembrarQa;
+  if (process.env.ZAV_QA_REMOTO === '1') {
+    const qa = await import('./qa-remoto.mjs');
+    qa.validarQaRemoto(process.env);
+    process.env.JWT_SECRET = process.env.ZAV_QA_JWT_SECRET;
+    sembrarQa = qa.sembrarQaRemoto;
+  }
+  await migrarDevelopment(sembrarQa);
   await import('../dist/main.js');
 } catch (error) {
   console.error('No fue posible iniciar la API.');

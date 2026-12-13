@@ -1,6 +1,6 @@
 # Cambios de ZAV
 
-## 1.1.1 — candidata en revisión
+## 1.1.1 — preparación de publicación
 
 - Selección de fotografías con vista previa, estado de carga, deshacer y recuperación ante errores en familias y productos.
 - Retiro de formularios, funciones y dependencias sin uso; se conservan los módulos operativos y el historial.
@@ -13,7 +13,9 @@
 
 - Parches adicionales: Next.js y ESLint 16.4.5, Expo 57.0.34, Expo Router 57.0.32, Expo Constants 57.0.25 y overrides acotados de cross-spawn, ws, node-forge y terser. Auditoría del lockfile resuelto: 23 → 8 avisos (0 críticos, 1 alto, 7 moderados); se conservan los avisos de Expo pendientes en #72.
 
-La candidata actual es `1.1.1-rc.4`, build `10108`. La rc.3/10107 queda como antecedente. La candidata anterior `1.1.1-rc.2`/`10106` y sus evidencias se conservan. No sustituye la versión estable hasta la revisión y aprobación del propietario.
+- Cierre de avisos transitivos de Expo: Expo Splash Screen 57.0.12, decode-uri-component 0.5.1 con adaptación CJS/ESM de query-string y minimatch 11.0.10 acotado a fingerprint. Auditoría del lockfile resuelto: 0 avisos. Se añaden regresiones y Blueprint exclusivo de QA con base nueva y cuentas sintéticas.
+
+La versión preparada es `1.1.1`, build `10109`, pendiente de QA, aprobación e integración. La candidata `1.1.1-rc.4`, build `10108`, se conserva como evidencia. La rc.3/10107 queda como antecedente. La candidata anterior `1.1.1-rc.2`/`10106` y sus evidencias se conservan. No sustituye la versión estable hasta la revisión y aprobación del propietario.
 
 ## 1.1.0 — 2026-11-04
 

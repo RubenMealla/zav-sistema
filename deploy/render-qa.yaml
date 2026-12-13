@@ -1,0 +1,31 @@
+# Blueprint exclusivo de QA. Adoptar solo el servicio existente indicado.
+# No utilizar para producción ni activar sincronización automática.
+services:
+  - type: web
+    name: zav-api-catalogo-qa
+    runtime: node
+    repo: https://github.com/RubenMealla/zav-sistema
+    branch: mantenimiento/limpieza-seguridad-imagenes
+    region: virginia
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @zav/api build
+    startCommand: pnpm --filter @zav/api start:prod
+    healthCheckPath: /api/v1/salud
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ZAV_ENTORNO
+        value: development
+      - key: ZAV_QA_REMOTO
+        value: '1'
+      - key: ZAV_DATABASE_HOST_DESARROLLO
+        value: ep-muddy-tooth-b69ewxvb.c-2.sa-east-1.aws.neon.tech
+      - key: DATABASE_URL
+        sync: false
+      - key: ZAV_QA_JWT_SECRET
+        generateValue: true
+      - key: ZAV_QA_ADMIN_PASSWORD
+        generateValue: true
+      - key: ZAV_QA_VENDEDOR_PASSWORD
+        generateValue: true
