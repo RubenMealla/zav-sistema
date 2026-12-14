@@ -1,0 +1,98 @@
+name: 10 · Publicación — ZAV 1.2.0 estable
+
+on:
+  workflow_run:
+    workflows: ['04 · Android — Compilación APK']
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: publicacion-zav-estable
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar ZAV 1.2.0 estable
+    if: github.repository == 'RubenMealla/zav-sistema' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PUBLICACION_SHA: ${{ github.event.workflow_run.head_sha }}
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZAV-Vendedor-1.2.0-build10112-release-run-${{ github.event.workflow_run.run_number }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: entrega
+      - name: Comprobar versión, integridad y continuidad de firma
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PUBLICACION_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$PUBLICACION_SHA"
+          node scripts/verificar-version.mjs --estable
+          test "$(node -p "require('./apps/mobile/app.json').expo.version")" = 1.2.0
+          test "$(node -p "require('./apps/mobile/app.json').expo.android.versionCode")" = 10112
+          apk=entrega/ZAV-Vendedor-1.2.0-build10112-release.apk
+          test -f "$apk"
+          esperado="$(awk 'NR==1 {print $1}' "$apk.sha256")"
+          test "$(sha256sum "$apk" | cut -d' ' -f1)" = "$esperado"
+          (cd entrega && sha256sum ZAV-Vendedor-1.2.0-build10112-release.apk > ZAV-Vendedor-1.2.0-build10112-release.apk.sha256)
+          gh release download v1.1.1 --repo "$GITHUB_REPOSITORY" --pattern ZAV-Vendedor-1.1.1-build10110-release.apk --dir "$RUNNER_TEMP"
+          anterior="$RUNNER_TEMP/ZAV-Vendedor-1.1.1-build10110-release.apk"
+          echo "9ef80c5898c07c969fcdbff3fa5a8fcdec1962934c1831a282ca98316161601c  $anterior" | sha256sum -c -
+          firmador="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$firmador"
+          "$firmador" verify --print-certs "$anterior" > "$RUNNER_TEMP/firma-anterior.txt"
+          "$firmador" verify --print-certs "$apk" > "$RUNNER_TEMP/firma-nueva.txt"
+          grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/firma-anterior.txt" > "$RUNNER_TEMP/cert-anterior"
+          grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/firma-nueva.txt" > "$RUNNER_TEMP/cert-nuevo"
+          diff -u "$RUNNER_TEMP/cert-anterior" "$RUNNER_TEMP/cert-nuevo"
+      - name: Verificar servicios públicos sin escribir datos
+        shell: bash
+        run: |
+          set -euo pipefail
+          for intento in $(seq 1 20); do
+            if curl -fsS --max-time 35 https://zav-api-2026.onrender.com/api/v1/version > "$RUNNER_TEMP/version.json" &&
+              python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["version"]=="1.2.0" and j["contrato"]=="v1"' "$RUNNER_TEMP/version.json" &&
+              curl -fsS --max-time 35 https://zav-api-2026.onrender.com/api/v1/salud > "$RUNNER_TEMP/salud.json" &&
+              python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["estado"]=="ok"' "$RUNNER_TEMP/salud.json" &&
+              curl -fsS --max-time 35 https://zav-sistema.vercel.app/openapi-zav.yaml > "$RUNNER_TEMP/openapi.yaml" &&
+              grep -Eq '^  version: 1[.]2[.]0[[:space:]]*$' "$RUNNER_TEMP/openapi.yaml" &&
+              curl -fsS --max-time 35 -o /dev/null https://zav-sistema.vercel.app/acceso; then
+              exit 0
+            fi
+            sleep 20
+          done
+          exit 1
+      - name: Crear etiqueta anotada y Release sin sobrescribir versiones
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$PUBLICACION_SHA"
+          tag=v1.2.0
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La Release ya existe; no se modifica."
+            exit 1
+          fi
+          ref="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")"
+          if [ -z "$ref" ]; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' tag -a "$tag" "$PUBLICACION_SHA" -m "ZAV 1.2.0 estable — build 10112"
+            git push origin "refs/tags/$tag"
+          else
+            test "$(printf '%s\n' "$ref" | awk '$2=="refs/tags/v1.2.0^{}" {print $1}')" = "$PUBLICACION_SHA"
+          fi
+          awk '/^## 1[.]2[.]0 / {p=1; next} /^## / && p {exit} p' CHANGELOG.md > "$RUNNER_TEMP/notas.md"
+          printf '\nCommit integrado: `%s`\n\nAPK firmado, SHA-256: `%s`\n\nFirma compatible con 1.1.1; API 1.2.0, salud y web verificadas.\n\nEjecución: https://github.com/%s/actions/runs/%s\n' "$PUBLICACION_SHA" "$(cut -d' ' -f1 entrega/*.sha256)" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/notas.md"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "ZAV 1.2.0 estable" --notes-file "$RUNNER_TEMP/notas.md" entrega/*.apk entrega/*.sha256

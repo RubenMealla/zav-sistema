@@ -1,5 +1,14 @@
 # Cambios de ZAV
 
+## 1.2.0 — publicación autorizada 2026-12-14
+
+- Administración de usuarios y clientes; sesión renovable por actividad, expiración por inactividad y duración máxima, invalidación tras cambio de contraseña. Las sesiones antiguas requieren nuevo acceso.
+- Catálogo y códigos asistidos; selectores con imágenes, filtros y estado de lote; historiales de condiciones y movimientos adaptables; referencia de traslado opcional y validación de disponibilidad, compromisos y FEFO.
+- Navegación pública/administrativa, avisos de operación y mejoras de lectura y accesibilidad. Compilación Android reproducible y canales QA/producción separados.
+- Versión coordinada web, API y móvil 1.2.0; contrato `/api/v1` y compilación Android/iOS 10112. Sin migraciones nuevas ni cambios de configuración productiva.
+
+El propietario aprobó las pruebas manuales de web y backend de la candidata 1.2.0-rc.1/10111. La validación del nuevo SHA, respaldo vigente y publicación efectiva se acreditan en el acta y en GitHub Actions/Release, no por este registro de autorización.
+
 ## 1.1.1 — publicación autorizada 2026-12-13
 
 - Selección de fotografías con vista previa, estado de carga, deshacer y recuperación ante errores en familias y productos.
