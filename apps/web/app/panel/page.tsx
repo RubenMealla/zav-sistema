@@ -6,7 +6,8 @@ import { mensajes, mensajesOk } from './lib/mensajes-panel';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { randomUUID } from 'node:crypto';
+import { AvisoOperacion } from './aviso-operacion';
+import { randomUUID } from "node:crypto";
 import { Icono } from '../componentes/icono';
 import { MapaUbicacion } from '../componentes/mapa-ubicacion';
 import { Modal, Notificacion } from '../componentes/interacciones';
@@ -101,6 +102,7 @@ export default async function Panel({
     vista?: string;
     error?: string;
     mensaje?: string;
+    aviso?: string;
     codigo?: string;
     detalle?: string;
     historialLoteId?: string;
@@ -126,7 +128,7 @@ export default async function Panel({
   if (!token) redirect('/acceso?error=sesion&codigo=401');
 
   const parametros = await searchParams;
-  const vista: Vista = parametros.vista && parametros.vista in vistas ? parametros.vista as Vista : 'resumen';
+  const vista: Vista = parametros.vista && Object.hasOwn(vistas,parametros.vista) ? parametros.vista as Vista : 'resumen';
   const productoPagina = paginaSegura(parametros.productoPagina);
   const lotePagina = paginaSegura(parametros.lotePagina);
   const condicionPagina = paginaSegura(parametros.condicionPagina);
@@ -275,8 +277,7 @@ export default async function Panel({
 
   return (
     <MarcoPanel vista={vista} perfil={perfil.datos}>
-        {parametros.mensaje && <Notificacion key={`${parametros.mensaje ?? parametros.error}-${randomUUID()}`} tipo="exito" mensaje={mensajesOk[parametros.mensaje] ?? 'Operación registrada correctamente.'} />}
-        {parametros.error && <Notificacion key={`${parametros.mensaje ?? parametros.error}-${randomUUID()}`} tipo="error" codigo={parametros.codigo} mensaje={mensajes[parametros.error] ?? 'No se pudo completar la operación.'} detalle={parametros.detalle} />}
+        {(parametros.mensaje || parametros.error) && <AvisoOperacion key={parametros.aviso ?? `${parametros.mensaje}-${parametros.error}-${parametros.codigo}`} tipo={parametros.error ? 'error' : 'exito'} codigo={parametros.codigo} mensaje={parametros.error ? (mensajes[parametros.error] ?? 'No se pudo completar la operación.') : (mensajesOk[parametros.mensaje ?? ''] ?? 'Operación registrada correctamente.')} detalle={parametros.detalle} />}
         {falloCarga && !parametros.error && <Notificacion key={`carga-${falloCarga.recurso}-${falloCarga.estado}`} tipo="error" codigo={falloCarga.estado} mensaje={`No se pudo cargar ${falloCarga.recurso}. La pantalla puede mostrar información incompleta.`} detalle={fallosCarga.length > 1 ? `También fallaron: ${fallosCarga.slice(1).map((item) => `${item.recurso} (HTTP ${item.estado})`).join(', ')}.` : undefined} />}
 
         <div className={`vista-contenido vista-${vista}`}>

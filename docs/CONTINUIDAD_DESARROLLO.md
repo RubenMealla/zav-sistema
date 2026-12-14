@@ -90,3 +90,9 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 
 - Windows 229f44b: Android Studio reconoce qaRelease y productionRelease; `:app:assembleQaRelease` ejecutó inesperadamente verificarProduccionZav por la dependencia a preProductionReleaseBuild. Se corrige hacia tareas de empaquetado productivo, conservando el control de canal/branch en el lanzador. No se desactiva la protección.
 - El registro confirma compilación Worklets para cuatro ABI y fallo de enlace Expo Modules Core y Reanimated x86 (símbolos worklets indefinidos, la línea de enlace de Expo no contiene libworklets.so). Se incorpora inspección/recuperación dirigida de modelos Prefab de solo cabeceras, condicionada a la existencia del binario release de la misma ABI. Hipótesis de caché obsoleta, pendiente de comprobar con el diagnóstico local; no se cambian dependencias, ABI ni políticas de seguridad. Conservar evidencia de 27m9s. Séptimo commit de diez; Windows y APK pendientes.
+
+
+### Ensayo de defensa — navegación y avisos
+
+- Confirmado por el propietario: APK QA manual bcbc23e funciona en emulador; heap local 3072m, metaspace 768m, 2 workers, parallel false. Pendiente automatizar el ajuste. Rama abierta con excepción al límite de commits durante ensayos.
+- Volver desde el sitio público reutiliza la sesión válida; enlace explícito en panel. Avisos con identidad por operación, no por renderizado, y limpieza de parámetros. Swagger muestra origen efectivo. Sin cambios de esquema ni de producción. Sesión deslizante, catálogo y administración se verifican en lotes separados.

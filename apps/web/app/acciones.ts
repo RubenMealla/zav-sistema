@@ -1,6 +1,7 @@
 'use server';
 
 import { cookies } from 'next/headers';
+import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 
 import { API_BASE_URL as API } from './lib/api-servidor';
@@ -49,7 +50,7 @@ export async function iniciarSesion(formulario: FormData) {
     path: '/',
     maxAge: 15 * 60,
   });
-  redirect('/panel?mensaje=sesion-iniciada');
+  redirect(`/panel?mensaje=sesion-iniciada&aviso=${randomUUID()}`);
 }
 
 export async function cerrarSesion() {

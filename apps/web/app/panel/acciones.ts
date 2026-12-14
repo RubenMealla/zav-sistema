@@ -6,6 +6,10 @@ import { claveErrorOperacion, parametrosError } from './errores-operacion';
 
 import { API_BASE_URL as API } from '../lib/api-servidor';
 
+import { randomUUID } from 'node:crypto';
+
+function aviso(url: string): never { redirect(`${url}&aviso=${randomUUID()}`); }
+
 export type ResultadoEnvio = { estado: number | 'conexion'; detalle?: string };
 
 function extraerDetalle(cuerpo: unknown) {
@@ -54,9 +58,9 @@ export async function registrarLote(formulario: FormData) {
   });
   if (resultado.estado === 401 || resultado.estado === 403) redirect(`/acceso?error=sesion&codigo=${resultado.estado}`);
   if (resultado.estado === 201) {
-    redirect('/panel?vista=lotes&mensaje=lote');
+    aviso('/panel?vista=lotes&mensaje=lote');
   }
-  redirect(`/panel?vista=lotes&${parametrosError(resultado.estado, claveErrorOperacion(resultado.estado, 'lote', 'lote-duplicado'), resultado.detalle)}`);
+  aviso(`/panel?vista=lotes&${parametrosError(resultado.estado, claveErrorOperacion(resultado.estado, 'lote', 'lote-duplicado'), resultado.detalle)}`);
 }
 
 export async function registrarTraslado(formulario: FormData) {
@@ -76,9 +80,9 @@ export async function registrarTraslado(formulario: FormData) {
   const resultado = await enviar('/api/v1/movimientos/traslado', datos);
   if (resultado.estado === 401 || resultado.estado === 403) redirect(`/acceso?error=sesion&codigo=${resultado.estado}`);
   if (resultado.estado === 201) {
-    redirect(`/panel?vista=movimientos&mensaje=traslado&historialLoteId=${encodeURIComponent(loteId)}`);
+    aviso(`/panel?vista=movimientos&mensaje=traslado&historialLoteId=${encodeURIComponent(loteId)}`);
   }
-  redirect(`/panel?vista=movimientos&${parametrosError(resultado.estado, claveErrorOperacion(resultado.estado, 'traslado', 'traslado-conflicto'), resultado.detalle)}`);
+  aviso(`/panel?vista=movimientos&${parametrosError(resultado.estado, claveErrorOperacion(resultado.estado, 'traslado', 'traslado-conflicto'), resultado.detalle)}`);
 }
 
 export async function cambiarCondicionLote(formulario: FormData) {
@@ -91,9 +95,9 @@ export async function cambiarCondicionLote(formulario: FormData) {
   });
   if (resultado.estado === 401 || resultado.estado === 403) redirect(`/acceso?error=sesion&codigo=${resultado.estado}`);
   if (resultado.estado === 201) {
-    redirect(`/panel?vista=condiciones&mensaje=condicion&historialCondicionLoteId=${encodeURIComponent(loteId)}`);
+    aviso(`/panel?vista=condiciones&mensaje=condicion&historialCondicionLoteId=${encodeURIComponent(loteId)}`);
   }
-  redirect(`/panel?vista=condiciones&${parametrosError(resultado.estado, claveErrorOperacion(resultado.estado, 'condicion', 'condicion-conflicto'), resultado.detalle)}`);
+  aviso(`/panel?vista=condiciones&${parametrosError(resultado.estado, claveErrorOperacion(resultado.estado, 'condicion', 'condicion-conflicto'), resultado.detalle)}`);
 }
 
 
@@ -103,7 +107,7 @@ export async function configurarGeorreferenciaDespacho(formulario: FormData) {
   const longitud = Number(formulario.get('longitud'));
 
   if (!ubicacionId || !Number.isFinite(latitud) || !Number.isFinite(longitud)) {
-    redirect('/panel?vista=resumen&error=despacho-geo&codigo=VALIDACION&detalle=La%20ubicaci%C3%B3n%20seleccionada%20no%20es%20v%C3%A1lida.');
+    aviso('/panel?vista=resumen&error=despacho-geo&codigo=VALIDACION&detalle=La%20ubicaci%C3%B3n%20seleccionada%20no%20es%20v%C3%A1lida.');
   }
 
   const resultado = await enviar(
@@ -112,8 +116,8 @@ export async function configurarGeorreferenciaDespacho(formulario: FormData) {
     'PATCH',
   );
   if (resultado.estado === 401 || resultado.estado === 403) redirect(`/acceso?error=sesion&codigo=${resultado.estado}`);
-  if (resultado.estado === 200) redirect('/panel?vista=resumen&mensaje=despacho-geo');
-  redirect(
+  if (resultado.estado === 200) aviso('/panel?vista=resumen&mensaje=despacho-geo');
+  aviso(
     `/panel?vista=resumen&${parametrosError(resultado.estado, claveErrorOperacion(resultado.estado, 'despacho-geo'), resultado.detalle)}`,
   );
 }
