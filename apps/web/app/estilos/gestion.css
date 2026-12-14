@@ -184,3 +184,21 @@
     align-items: stretch;
   }
 }
+
+
+/* Disponibilidad comercial y FEFO: prioridad visible sin cambiar la selección por SKU. */
+.disponibilidad-filtros{gap:8px}
+.disponibilidad-filtros .campo{min-width:145px}
+.disponibilidad-filtros .campo:first-child{flex:2 1 220px}
+.disponibilidad-ayuda{font-size:13px;color:var(--gris-700);margin:0;line-height:1.5}
+.disponibilidad-lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:10px;max-height:540px;border:0;align-content:start}
+.disponibilidad-ficha{background:#fff;border:1px solid var(--gris-200);border-radius:8px;align-items:flex-start;min-width:0}
+.disponibilidad-texto{min-width:0;flex:1;overflow-wrap:anywhere}
+.disponibilidad-cantidades{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px}
+.disponibilidad-lotes{margin-top:8px;font-size:12px}
+.disponibilidad-lotes summary{cursor:pointer;color:var(--marca-oscura);font-weight:650}
+.disponibilidad-lotes ul{margin:6px 0}
+@media(max-width:650px){.disponibilidad-lista{max-height:460px}.disponibilidad-ficha{padding:10px;gap:8px}.disponibilidad-ficha .campo{width:75px}}
+
+/* Editor en pantalla pequeña: mantener los controles dentro de la altura útil. */
+@media(max-width:700px){.catalogo-editor{max-height:calc(100dvh - 96px);overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 8px}}

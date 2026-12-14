@@ -443,7 +443,7 @@ function Miniatura({ item, familia }: { item?: Item; familia?: boolean }) {
     : item?.imagenOriginal;
   return (
     <span className="catalogo-miniatura">
-      {familia && !item?.imagenId ? (
+      {familia && !src ? (
         <FamiliaIcono nombre={item?.nombre ?? ""} />
       ) : src ? (
         <Image
@@ -461,6 +461,25 @@ function Miniatura({ item, familia }: { item?: Item; familia?: boolean }) {
   );
 }
 
+function SelectorCatalogo({etiqueta,opciones,valor,cambiar,familia=false,deshabilitado=false}: {etiqueta:string;opciones:Item[];valor:string;cambiar:(id:string)=>void;familia?:boolean;deshabilitado?:boolean}) {
+  const [abierto,setAbierto]=useState(false);
+  const [q,setQ]=useState("");
+  const elegido=opciones.find(p=>p.id===valor);
+  return <div className="campo selector-catalogo">
+    <span className="selector-catalogo-etiqueta">{etiqueta}</span>
+    <button type="button" className="selector-ficha selector-catalogo-actual" aria-label={etiqueta} aria-expanded={abierto&&!deshabilitado} disabled={deshabilitado} onClick={()=>setAbierto(a=>!a)}>
+      {elegido?<><Miniatura item={elegido} familia={familia}/><span>{elegido.nombre}{!elegido.activo?" (inactivo)":""}</span></>:<span>{deshabilitado?"Selecciona una familia primero":"Seleccionar "+etiqueta.toLowerCase()}</span>}
+      <span aria-hidden="true">▾</span>
+    </button>
+    {abierto&&!deshabilitado&&<div className="selector-catalogo-opciones" role="group" aria-label={"Opciones de "+etiqueta}>
+      <input aria-label={"Buscar "+etiqueta.toLowerCase()} type="search" onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}} value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar por nombre"/>
+      <div className="selector-fichas">{opciones.filter(p=>p.nombre.toLocaleLowerCase("es").includes(q.trim().toLocaleLowerCase("es"))).map(p=>
+        <button type="button" key={p.id} aria-label={p.nombre} aria-pressed={p.id===valor} className="selector-ficha" disabled={!p.activo&&p.id!==valor} onClick={()=>{cambiar(p.id);setAbierto(false);setQ("");}}><Miniatura item={p} familia={familia}/><span>{p.nombre}{!p.activo?" (inactivo)":""}</span></button>)}
+      </div>
+    </div>}
+  </div>;
+}
+
 function Editor({
   grupo,
   item,
@@ -476,7 +495,7 @@ function Editor({
   cerrar: () => void;
   guardado: () => void;
 }) {
-  const [familiaId, setFamiliaId] = useState(item?.familiaId ?? "");
+  const [familiaId, setFamiliaId] = useState(item?.familiaId ?? productos.find(p=>p.id===item?.productoComercialId)?.familiaId ?? "");
   const [productoId, setProductoId] = useState(item?.productoComercialId ?? "");
   const [imagenId, setImagenId] = useState(item?.imagenId ?? null);
   const [subiendo, setSubiendo] = useState(false);
@@ -493,6 +512,7 @@ function Editor({
   ordenProyectado.splice(Math.max(0, Math.min(ordenes.length, orden - 1)), 0, { id: item?.id ?? 'nuevo', nombre: item?.nombre ?? 'Nuevo registro', activo: item?.activo ?? true, publicado: item?.publicado ?? true });
   async function guardar(form: FormData) {
     if (subiendo) return;
+    if ((grupo !== "familias" && !familiaId) || (grupo === "presentaciones" && !productoId)) {setError("Selecciona la familia y el producto correspondientes.");return;}
     setAvisoId(id => id + 1);
     setError("");
     const valor = (n: string) => String(form.get(n) ?? "");
@@ -559,55 +579,11 @@ function Editor({
         onBlur={limpiarInvalido}
       >
         {grupo !== "familias" && (
-          <label className="campo">
-            Familia
-            <select
-              required
-              value={familiaId}
-              onChange={(e) => {
-                setFamiliaId(e.target.value);
-                setProductoId("");
-                setOrdenElegido(null);
-              }}
-            >
-              <option value="">Seleccionar familia</option>
-              {familias.map((f) => (
-                <option
-                  key={f.id}
-                  value={f.id}
-                  disabled={!f.activo && f.id !== familiaId}
-                >
-                  {f.nombre}
-                  {!f.activo ? " (inactiva)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectorCatalogo etiqueta="Familia" opciones={familias} valor={familiaId} familia cambiar={id=>{if(id===familiaId)return;setFamiliaId(id);setProductoId("");setOrdenElegido(null);}}/>
         )}
         {grupo === "presentaciones" ? (
           <>
-            <label className="campo">
-              Producto comercial
-              <select
-                required
-                disabled={!familiaId}
-                value={productoId}
-                onChange={(e) => setProductoId(e.target.value)}
-              >
-                <option value="">Seleccionar producto</option>
-                {productos
-                  .filter((p) => p.familiaId === familiaId)
-                  .map((p) => (
-                    <option
-                      key={p.id}
-                      value={p.id}
-                      disabled={!p.activo && p.id !== productoId}
-                    >
-                      {p.nombre}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <SelectorCatalogo key={"producto-"+familiaId} etiqueta="Producto comercial" opciones={productos.filter(p=>p.familiaId===familiaId).map(p=>p.imagenId||p.imagenOriginal?p:{...p,imagenId:familias.find(f=>f.id===familiaId)?.imagenId,imagenOriginal:familias.find(f=>f.id===familiaId)?.imagenOriginal})} valor={productoId} deshabilitado={!familiaId} cambiar={setProductoId}/>
             <CodigoPresentacion key={familiaId} familiaId={familiaId} existente={item?.codigo} />
             <label className="campo">
               Presentación
@@ -683,6 +659,7 @@ function Editor({
               Nombre
               <input
                 name="nombre"
+                aria-label="Nombre"
                 defaultValue={item?.nombre}
                 required
                 maxLength={grupo === "familias" ? 70 : 120}
@@ -767,7 +744,7 @@ function Editor({
             Cancelar
           </button>
           <BotonEnviar
-            disabled={subiendo}
+            disabled={subiendo || (grupo !== "familias" && !familiaId) || (grupo === "presentaciones" && !productoId)}
             confirmacion={{
               titulo: "Guardar catálogo",
               mensaje:

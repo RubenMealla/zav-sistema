@@ -5,7 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { guardarCatalogo } from "./soporte-catalogo";
+import { guardarCatalogo, elegirCatalogo } from "./soporte-catalogo";
 const API = "http://127.0.0.1:3001";
 async function login(request: APIRequestContext, rol = "ADMIN") {
   const r = await request.post(`${API}/api/v1/auth/login`, {
@@ -409,23 +409,18 @@ test("formularios rechazan nombres, códigos y precios inválidos y reinician se
     .getByRole("button", { name: "Crear presentación", exact: true })
     .click();
   editor = page.getByRole("region", { name: "Crear catálogo" });
-  const familia = editor.getByRole("combobox", {
-    name: "Familia",
-    exact: true,
-  });
-  const producto = editor.getByRole("combobox", {
-    name: "Producto comercial",
-    exact: true,
-  });
+  const producto=editor.getByRole("button",{name:"Producto comercial",exact:true});
   await expect(producto).toBeDisabled();
-  await familia.selectOption({ label: "Chorizos" });
-  await producto.selectOption({ label: "Chorizo Parrillero" });
-  await familia.selectOption({ label: "Salchichas" });
-  await expect(producto).toHaveValue("");
-  await expect(
-    producto.getByRole("option", { name: "Chorizo Parrillero" }),
-  ).toHaveCount(0);
-  await producto.selectOption({ label: "Salchicha Tipo Viena" });
+  await elegirCatalogo(editor,"Familia","Chorizos");
+  await elegirCatalogo(editor,"Producto comercial","Chorizo Parrillero");
+  await elegirCatalogo(editor,"Familia","Salchichas");
+  await expect(producto).toContainText("Seleccionar producto comercial");
+  await producto.click();
+  const opciones=editor.getByRole("group",{name:"Opciones de Producto comercial"});
+  await expect(opciones.getByRole("button",{name:"Chorizo Parrillero",exact:true})).toHaveCount(0);
+  await opciones.getByRole("button",{name:"Salchicha Tipo Viena",exact:true}).click();
+  await expect(producto).toContainText("Salchicha Tipo Viena");
+  await expect(editor.getByRole("combobox",{name:"Familia",exact:true})).toHaveCount(0);
   await editor
     .getByLabel("Presentación", { exact: true })
     .selectOption("Paquete");

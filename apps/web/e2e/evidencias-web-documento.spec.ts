@@ -88,12 +88,8 @@ test('captura el manejo visible de un traslado sin saldo suficiente', async ({ p
   await modulos.getByRole('link', { name: 'Movimientos', exact: true }).click();
   await page.getByRole('button', { name: 'Nuevo traslado' }).click();
   const modal = page.getByRole('dialog');
-  const selectorLote = modal.getByLabel('Lote a trasladar');
-  const opcionLote = selectorLote.locator('option').filter({ hasText: loteCodigo }).first();
-  await expect(opcionLote).toHaveCount(1);
-  const valorLote = await opcionLote.getAttribute('value');
-  expect(valorLote).toBeTruthy();
-  await selectorLote.selectOption(valorLote!);
+  await modal.getByLabel('Buscar lote o producto en todo el inventario').fill(loteCodigo);
+  await modal.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp(loteCodigo)}).click();
   await modal.getByLabel('Cantidad').fill('999');
   await modal.getByLabel('Origen').selectOption('PRODUCCION_ALMACENAMIENTO');
   await modal.getByLabel('Destino').selectOption('VENTA_DESPACHO');
@@ -172,12 +168,8 @@ test('muestra en la web un 400 al registrar un lote con fecha inválida', async 
   await page.getByRole('button', { name: 'Nuevo lote' }).click();
 
   const modal = page.getByRole('dialog', { name: 'Registrar lote e ingreso inicial' });
-  const selectorProducto = modal.getByLabel('Producto');
-  const opcionProducto = selectorProducto.locator('option').filter({ hasText: codigoProducto }).first();
-  await expect(opcionProducto).toHaveCount(1);
-  const valorProducto = await opcionProducto.getAttribute('value');
-  expect(valorProducto).toBeTruthy();
-  await selectorProducto.selectOption(valorProducto!);
+  await modal.getByLabel('Buscar presentación en todo el catálogo').fill(codigoProducto);
+  await modal.getByRole('group',{name:'Selección visual de presentaciones'}).getByRole('button',{name:new RegExp(codigoProducto)}).click();
   // La sugerencia también rechaza fechas futuras. Usar una etiqueta manual
   // permite verificar que el alta mantiene su validación independiente en la API.
   await modal.getByLabel('Código de lote').fill('QA-FECHA-' + Date.now());
@@ -259,12 +251,8 @@ test('muestra en la web un 409 al intentar liberar un lote ya liberado', async (
   await page.getByRole('button', { name: 'Gestionar condición' }).click();
 
   const modal = page.getByRole('dialog', { name: 'Cambiar condición del lote' });
-  const selectorLote = modal.locator('select[name="loteId"]');
-  const opcionLote = selectorLote.locator('option').filter({ hasText: loteCodigo }).first();
-  await expect(opcionLote).toHaveCount(1);
-  const valor = await opcionLote.getAttribute('value');
-  expect(valor).toBeTruthy();
-  await selectorLote.selectOption(valor!);
+  await modal.getByLabel('Buscar lote o producto en todo el inventario').fill(loteCodigo);
+  await modal.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp(loteCodigo)}).click();
   await modal.locator('select[name="accion"]').selectOption('liberar');
   await modal.locator('input[name="motivo"]').fill('Intento repetido de liberación');
 

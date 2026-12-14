@@ -28,3 +28,16 @@ describe('Disponibilidad y sugerencia de lote', () => {
     await expect(servicio.lote({ productoId: '11111111-1111-4111-8111-111111111111', elaboradoEl: '2026-01-01' })).resolves.toEqual({ codigo: 'TJ-ZAV-MOR-001-20260101-02', convencion: 'interna-editable' });
   });
 });
+
+
+describe('Serie corta de traslados',()=>{
+  it('propone la siguiente referencia y amplía el número sin reservarlo',async()=>{
+    const query=vi.fn().mockResolvedValue([{siguiente:'1'}]);
+    const servicio=new CodigosService({query} as unknown as DataSource);
+    await expect(servicio.traslado({})).resolves.toEqual({referencia:'TR-001'});
+    expect(query.mock.calls[0][0]).toContain("tipo='TRASLADO'");
+    query.mockResolvedValue([{siguiente:'1000'}]);
+    await expect(servicio.traslado({})).resolves.toEqual({referencia:'TR-1000'});
+    await expect(servicio.traslado({referencia:'TR-001'})).rejects.toBeInstanceOf(BadRequestException);
+  });
+});

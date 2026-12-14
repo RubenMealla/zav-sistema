@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { guardarCatalogo } from './soporte-catalogo';
+import { guardarCatalogo, elegirCatalogo } from './soporte-catalogo';
 const API = process.env.API_BASE_URL ?? 'http://127.0.0.1:3001';
 async function login(request: APIRequestContext, rol = 'ADMIN') {
   const r = await request.post(`${API}/api/v1/auth/login`, { data: { identificador: process.env[`QA_${rol}_IDENTIFICADOR`], contrasena: process.env[`QA_${rol}_PASSWORD`] } });
@@ -21,10 +21,10 @@ test('sugiere SKU, preserva el código físico de lote y busca presentaciones cr
   await page.getByRole('button', { name: 'Presentaciones', exact: true }).click();
   await page.getByRole('button', { name: 'Crear presentación' }).click();
   const editor = page.getByRole('region', { name: 'Crear catálogo' });
-  await editor.getByRole('combobox', { name: 'Familia', exact: true }).selectOption({ label: 'Salchichas' });
+  await elegirCatalogo(editor,'Familia','Salchichas');
   await expect(editor.getByLabel('Código SKU')).toHaveValue(/^SAL-\d+$/);
   const sku = await editor.getByLabel('Código SKU').inputValue();
-  await editor.getByRole('combobox', { name: 'Producto comercial' }).selectOption({ label: codigo });
+  await elegirCatalogo(editor,'Producto comercial',codigo);
   await editor.getByLabel('Presentación', { exact: true }).selectOption('Paquete');
   await editor.getByLabel('Tipo de empaque').selectOption('Bolsa');
   await editor.getByLabel('Peso (gramos)').fill('250');
@@ -40,11 +40,13 @@ test('sugiere SKU, preserva el código físico de lote y busca presentaciones cr
   expect(posterior.status()).toBe(201);
   const producto = await posterior.json();
   await modal.getByLabel('Buscar presentación en todo el catálogo').fill(`${codigo} posterior`);
-  await expect(modal.getByLabel('Producto', { exact: true }).getByRole('option', { name: /posterior/ })).toHaveCount(1);
+  await expect(modal.locator('select[name="productoId"]')).toHaveCount(0);
+  await modal.getByLabel('Filtrar por familia').selectOption({label:'Salchichas'});
   const tarjeta = modal.getByRole('group', { name: 'Selección visual de presentaciones' }).getByRole('button', { name: /posterior/ });
   await expect(tarjeta).toContainText('Salchichas');
   await tarjeta.click();
-  await expect(modal.getByLabel('Producto', { exact: true })).toHaveValue(producto.id);
+  await expect(modal.locator('input[name="productoId"]')).toHaveValue(producto.id);
+  await expect(tarjeta).toHaveAttribute('aria-pressed','true');
   await expect(modal.getByLabel('Código de lote')).toHaveValue(new RegExp(`^TJ-ZAV-${codigo}-DOS-\\d{8}-01$`));
   await modal.getByLabel('Código de lote').fill('ETIQUETA-FISICA-123');
   await modal.getByLabel('Fecha de elaboración').fill('2026-01-01');
@@ -104,14 +106,22 @@ test('busca un lote por producto y condición en los dos historiales y los modal
   await entrar(page,admin.accessToken);
   for(const [vista,boton,historial] of [['condiciones','Gestionar condición','Ver historial de condición'],['movimientos','Nuevo traslado','Ver historial del lote']]){
     await page.goto('/panel?vista='+vista);
-    const filtro=page.locator('form').filter({has:page.getByLabel(historial,{exact:true})});
+    const filtro=page.locator('form.filtro-historial');
     await filtro.getByLabel('Buscar lote o producto en todo el inventario').fill(codigo);
     await filtro.getByLabel('Filtrar por condición del lote').selectOption('RETENIDO');
-    const ficha=filtro.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp('L-'+codigo)});
-    await expect(ficha).toContainText('QA selectores');
-    await expect(ficha.locator('.badge-ambar')).toHaveText('RETENIDO');
-    await ficha.click();
-    await expect(filtro.getByLabel(historial,{exact:true})).toHaveValue(lote.id);
+    if(vista==='condiciones'){
+      await expect(filtro.getByRole('group',{name:'Selección visual de lotes'})).toHaveCount(0);
+      await filtro.getByLabel(historial,{exact:true}).selectOption(lote.id);
+      await expect(filtro.getByLabel(historial,{exact:true})).toHaveValue(lote.id);
+    }else{
+      await filtro.getByLabel('Filtrar por familia').selectOption({label:'QA selectores'});
+      const ficha=filtro.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp('L-'+codigo)});
+      await expect(ficha).toContainText('QA selectores');
+      await expect(ficha.locator('.badge-ambar')).toHaveText('RETENIDO');
+      await ficha.click();
+      await expect(filtro.locator('select[name="historialLoteId"]')).toHaveCount(0);
+      await expect(filtro.locator('input[name="historialLoteId"]')).toHaveValue(lote.id);
+    }
     await filtro.getByRole('button',{name:'Consultar',exact:true}).click();
     await expect(page).toHaveURL(url=>url.searchParams.get(vista==='condiciones'?'historialCondicionLoteId':'historialLoteId')===lote.id);
     await page.getByRole('button',{name:boton,exact:true}).click();
@@ -120,12 +130,16 @@ test('busca un lote por producto y condición en los dos historiales y los modal
     const tarjeta=modal.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp('L-'+codigo)});
     await tarjeta.click();
     await expect(tarjeta).toHaveAttribute('aria-pressed','true');
+    await expect(modal.locator('select[name="loteId"]')).toHaveCount(0);
     if(vista==='movimientos'){
       const referencia=modal.getByLabel('Referencia',{exact:true});
-      await expect(referencia).toHaveValue(/^TR-[A-F0-9]{32}$/);
+      await expect(referencia).toHaveValue('');
+      await modal.getByRole('button',{name:'Generar',exact:true}).click();
+      await expect(referencia).toHaveValue(/^TR-\d{3,}$/);
       await referencia.fill('REFERENCIA-QA');
-      await modal.getByRole('button',{name:'Restaurar'}).click();
-      await expect(referencia).toHaveValue(/^TR-[A-F0-9]{32}$/);
+      await expect(referencia).toHaveValue('REFERENCIA-QA');
+      await referencia.clear();
+      await expect(referencia).toHaveValue('');
     }
     await modal.getByRole('button',{name:'Cerrar ventana'}).click();
   }

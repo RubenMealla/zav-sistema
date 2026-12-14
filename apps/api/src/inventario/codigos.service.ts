@@ -56,6 +56,17 @@ export class CodigosService {
     return { codigo: await this.siguiente('producto', prefijo, 3, 40), prefijo, convencion: 'interna' };
   }
 
+  async traslado(entrada: Record<string, unknown>) {
+    objeto(entrada, []);
+    const [fila] = await this.db.query<{ siguiente: string }[]>(
+      `SELECT (COALESCE(MAX(substring(upper(btrim(referencia)) FROM 4)::numeric),0)+1)::text AS siguiente
+       FROM movimiento WHERE tipo='TRASLADO' AND upper(btrim(referencia)) ~ '^TR-[0-9]+$'`,
+    );
+    const referencia = 'TR-' + fila.siguiente.padStart(3,'0');
+    if (referencia.length > 80) throw new ConflictException('La serie alcanzó su longitud máxima. Introduce una referencia propia.');
+    return { referencia };
+  }
+
   async lote(entrada: Record<string, unknown>) {
     const q = objeto(entrada, ['productoId', 'elaboradoEl', 'codigo']);
     if (q.codigo !== undefined) {

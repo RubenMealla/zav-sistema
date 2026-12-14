@@ -53,6 +53,25 @@ paths:
         '404': { $ref: '#/components/responses/Error404' }
         '409': { $ref: '#/components/responses/Error409' }
 
+  /api/v1/codigos/traslado:
+    get:
+      tags: [ Movimientos ]
+      summary: Sugerir la siguiente referencia de traslado (Administrador)
+      description: Devuelve TR-001 y siguientes, con un mínimo de tres dígitos. No reserva el número. Se comprueba la unicidad de la referencia no vacía al registrar.
+      responses:
+        '200':
+          description: Referencia opcional editable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [referencia]
+                properties:
+                  referencia: { type: string, maxLength: 80, example: TR-001 }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '409': { $ref: '#/components/responses/Error409' }
   /api/v1/codigos/lote:
     get:
       tags: [ Lotes ]
@@ -154,6 +173,8 @@ paths:
       summary: Listar productos
       description: Búsqueda por código, nombre, familia o presentación. Los resultados incluyen nombres vigentes e imagenId e imagenOriginal opcionales del catálogo.
       parameters:
+        - { in: query, name: familiaId, schema: { type: string, format: uuid } }
+        - { in: query, name: productoComercialId, schema: { type: string, format: uuid } }
         - { in: query, name: q, example: jamon, schema: { type: string } }
         - { in: query, name: activo, example: true, schema: { type: boolean } }
         - { in: query, name: page, example: 1, schema: { type: integer, minimum: 1 } }
@@ -250,6 +271,9 @@ paths:
       summary: Listar lotes
       description: Requiere rol ADMINISTRADOR. Búsqueda por código de lote, SKU, nombre, familia o presentación. Incluye ficha comercial e imagen opcional.
       parameters:
+        - { in: query, name: familiaId, schema: { type: string, format: uuid } }
+        - { in: query, name: productoComercialId, schema: { type: string, format: uuid } }
+        - { in: query, name: orden, schema: { type: string, enum: [fefo] } }
         - { in: query, name: q, schema: { type: string, maxLength: 100 } }
         - { in: query, name: condicion, schema: { type: string, enum: [RETENIDO, LIBERADO, BLOQUEADO] } }
         - { in: query, name: productoId, schema: { type: string, format: uuid } }
@@ -1777,6 +1801,7 @@ paths:
   /api/v1/operaciones/disponibilidad:
     get:
       summary: Stock libre de despacho o propio según JWT
+      description: Para administrador, incluye desglose físico de despacho, reservas de pedidos registrados, cantidades no elegibles y lotes liberados vigentes en orden FEFO. Para vendedor se mantiene exclusivamente su stock propio.
       tags:
         - Operaciones
       responses:
@@ -2770,6 +2795,25 @@ components:
               cantidadDisponible: &a2
                 type: integer
               cantidadComprometida: *a2
+              familia: { type: string }
+              familiaId: { type: string, format: uuid }
+              productoComercialId: { type: string, format: uuid }
+              cantidadFisica: { type: integer, description: Total físico en venta y despacho }
+              cantidadLiberadaVigente: { type: integer }
+              cantidadRetenida: { type: integer, description: Retenida vigente }
+              cantidadBloqueada: { type: integer, description: Bloqueada vigente }
+              cantidadVencida: { type: integer, description: Vencida de cualquier condición }
+              proximoVencimiento: { type: string, format: date, nullable: true }
+              lotesElegibles:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    codigo: { type: string }
+                    venceEl: { type: string, format: date }
+                    cantidad: { type: integer, description: Físicas antes de reservas por presentación }
+
       required:
         - items
       additionalProperties: false

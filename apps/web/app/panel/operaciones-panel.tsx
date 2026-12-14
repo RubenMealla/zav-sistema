@@ -25,6 +25,16 @@ type Disponible = {
   presentacion: string;
   cantidadDisponible: number;
   cantidadComprometida?: number;
+  familia?: string;
+  familiaId?: string;
+  productoComercialId?: string;
+  cantidadFisica?: number;
+  cantidadLiberadaVigente?: number;
+  cantidadRetenida?: number;
+  cantidadBloqueada?: number;
+  cantidadVencida?: number;
+  proximoVencimiento?: string | null;
+  lotesElegibles?: {id:string;codigo:string;venceEl:string;cantidad:number}[];
 };
 type Operacion = {
   id: string;
@@ -115,6 +125,9 @@ export function OperacionesPanel({
   const [vendedor, setVendedor] = useState("");
   const [seleccion, setSeleccion] = useState<Record<string, string>>({});
   const [busqueda, setBusqueda] = useState("");
+  const [familiaFiltro,setFamiliaFiltro]=useState("");
+  const [comercialFiltro,setComercialFiltro]=useState("");
+  const [stockFiltro,setStockFiltro]=useState("libre");
   const [historial, setHistorial] = useState<Operacion[]>([]);
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [custodia, setCustodia] = useState<Custodia[]>([]);
@@ -298,6 +311,21 @@ export function OperacionesPanel({
       setEnviando(false);
     }
   }
+  const familiasFiltro = Array.from(new Map<string,string>(disponibles.filter(p=>p.familiaId).map(p=>[p.familiaId!,p.familia??"Familia"]))).sort((a,b)=>a[1].localeCompare(b[1],"es"));
+  const productosFiltro = Array.from(new Map<string,string>(disponibles.filter(p=>p.productoComercialId&&(!familiaFiltro||p.familiaId===familiaFiltro)).map(p=>[p.productoComercialId!,p.nombre]))).sort((a,b)=>a[1].localeCompare(b[1],"es"));
+  const visibles = disponibles.filter(p=>{
+    if((familiaFiltro&&p.familiaId!==familiaFiltro)||(comercialFiltro&&p.productoComercialId!==comercialFiltro))return false;
+    if(!`${p.nombre} ${p.codigo} ${p.presentacion} ${p.familia??""}`.toLocaleLowerCase("es").includes(busqueda.trim().toLocaleLowerCase("es")))return false;
+    switch(stockFiltro){
+      case "libre":return p.cantidadDisponible>0;
+      case "comprometido":return (p.cantidadComprometida??0)>0;
+      case "retenido":return (p.cantidadRetenida??0)>0;
+      case "bloqueado":return (p.cantidadBloqueada??0)>0;
+      case "vencido":return (p.cantidadVencida??0)>0;
+      case "sin-libre":return p.cantidadDisponible===0;
+      default:return true;
+    }
+  }).sort((a,b)=>Number(b.cantidadDisponible>0)-Number(a.cantidadDisponible>0)||(a.proximoVencimiento??"9999-12-31").localeCompare(b.proximoVencimiento??"9999-12-31")||a.nombre.localeCompare(b.nombre,"es")||a.codigo.localeCompare(b.codigo));
   const elegidos = disponibles.filter(
     (p) =>
       /^\d+$/.test(seleccion[p.productoId] ?? "") &&
@@ -473,60 +501,38 @@ export function OperacionesPanel({
                   </select>
                 </label>
               )}
-              <label className="campo">
-                Buscar producto o presentación
-                <input
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                />
-              </label>
-              <div className="gestion-seleccion">
-                {disponibles
-                  .filter((p) =>
-                    `${p.nombre} ${p.codigo} ${p.presentacion}`
-                      .toLocaleLowerCase()
-                      .includes(busqueda.toLocaleLowerCase()),
-                  )
-                  .map((p) => (
-                    <label className="gestion-linea" key={p.productoId}>
-                      <span>
-                        <strong>{p.nombre}</strong>
-                        <small>
-                          {p.codigo} · {p.presentacion}
-                        </small>
-                        <small>
-                          {p.cantidadDisponible} libres ·{" "}
-                          {p.cantidadComprometida ?? 0} comprometidas
-                        </small>
-                      </span>
-                      <span className="campo">
-                        Cantidad
-                        <input
-                          aria-label={`Cantidad ${p.codigo}`}
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          data-validacion="Ingresa unidades enteras, sin signos ni decimales."
-                          placeholder="0"
-                          value={seleccion[p.productoId] ?? ""}
-                          disabled={p.cantidadDisponible === 0}
-                          onChange={(e) =>
-                            setSeleccion((s) => ({
-                              ...s,
-                              [p.productoId]: e.target.value,
-                            }))
-                          }
-                        />
-                      </span>
-                    </label>
-                  ))}
+              <div className="gestion-barra gestion-filtros disponibilidad-filtros">
+                <label className="campo">Buscar producto o presentación<input value={busqueda} onChange={e=>setBusqueda(e.target.value)} placeholder="Nombre, SKU, familia"/></label>
+                <label className="campo">Familia<select value={familiaFiltro} onChange={e=>{setFamiliaFiltro(e.target.value);setComercialFiltro("")}}><option value="">Todas las familias</option>{familiasFiltro.map(([id,nombre])=><option key={id} value={id}>{nombre}</option>)}</select></label>
+                <label className="campo">Producto comercial<select value={comercialFiltro} onChange={e=>setComercialFiltro(e.target.value)}><option value="">Todos los productos</option>{productosFiltro.map(([id,nombre])=><option key={id} value={id}>{nombre}</option>)}</select></label>
+                <label className="campo">Disponibilidad<select value={stockFiltro} onChange={e=>setStockFiltro(e.target.value)}><option value="libre">Con stock libre</option><option value="todos">Todos</option><option value="comprometido">Con compromisos</option><option value="retenido">Retenidos vigentes</option><option value="bloqueado">Bloqueados vigentes</option><option value="vencido">Vencidos</option><option value="sin-libre">Sin stock libre</option></select></label>
               </div>
-              {!cargando && datosListos && disponibles.length === 0 && (
-                <p>
-                  No hay presentaciones habilitadas. Revisa el catálogo y la
-                  validación comercial.
-                </p>
-              )}
+              <p className="disponibilidad-ayuda"><strong>{visibles.length} presentaciones.</strong> Primero las disponibles y las de vencimiento más próximo (FEFO). Libre = liberado vigente en despacho menos pedidos registrados. Las cantidades retenidas, bloqueadas y vencidas no son elegibles.</p>
+              <div className="gestion-seleccion disponibilidad-lista">
+                {visibles.map(p=>(
+                  <article className="gestion-linea disponibilidad-ficha" key={p.productoId}>
+                    <div className="disponibilidad-texto">
+                      <strong>{p.nombre}</strong>
+                      <small>{[p.familia,p.codigo,p.presentacion].filter(Boolean).join(" · ")}</small>
+                      <div className="disponibilidad-cantidades">
+                        <span className="badge badge-verde">{p.cantidadDisponible} libres</span>
+                        <span className="badge badge-ambar">{p.cantidadComprometida??0} comprometidas</span>
+                        <span>{p.cantidadFisica??p.cantidadDisponible} físicas en despacho</span>{p.cantidadLiberadaVigente!==undefined&&<span>{p.cantidadLiberadaVigente} liberadas vigentes</span>}
+                        {(p.cantidadRetenida??0)>0&&<span className="badge badge-ambar">{p.cantidadRetenida} retenidas vigentes</span>}
+                        {(p.cantidadBloqueada??0)>0&&<span className="badge badge-rojo">{p.cantidadBloqueada} bloqueadas vigentes</span>}
+                        {(p.cantidadVencida??0)>0&&<span className="badge badge-rojo">{p.cantidadVencida} vencidas</span>}
+                      </div>
+                      {p.proximoVencimiento&&<small><strong>Próximo vencimiento:</strong> {p.proximoVencimiento}</small>}
+                      {!!p.lotesElegibles?.length&&<details className="disponibilidad-lotes"><summary>Lotes elegibles en orden FEFO ({p.lotesElegibles.length})</summary><ul>{p.lotesElegibles.map(l=><li key={l.id}>{l.codigo} · Vence {l.venceEl} · {l.cantidad} físicas</li>)}</ul><small>Las reservas se calculan por presentación; estas cantidades por lote son físicas antes de reservas.</small></details>}
+                    </div>
+                    <label className="campo">
+                      Cantidad
+                      <input aria-label={`Cantidad ${p.codigo}`} type="text" inputMode="numeric" pattern="[0-9]*" data-validacion="Ingresa unidades enteras, sin signos ni decimales." placeholder="0" value={seleccion[p.productoId]??""} disabled={p.cantidadDisponible===0} onChange={e=>setSeleccion(s=>({...s,[p.productoId]:e.target.value}))}/>
+                    </label>
+                  </article>
+                ))}
+              </div>
+              {!cargando&&datosListos&&visibles.length===0&&<p>No hay presentaciones que coincidan con los filtros. Cambia la disponibilidad o el catálogo.</p>}
               <div className="gestion-resumen">
                 <h3>Resumen de entrega</h3>
                 {errorSeleccion && (

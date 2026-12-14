@@ -10,5 +10,6 @@ import { CodigosService } from './codigos.service.js';
 export class CodigosController {
   constructor(private readonly codigos: CodigosService) {}
   @Get('producto') producto(@Query() q: Record<string, unknown>) { return this.codigos.producto(q); }
+  @Get('traslado') traslado(@Query() q: Record<string, unknown>) { return this.codigos.traslado(q); }
   @Get('lote') lote(@Query() q: Record<string, unknown>) { return this.codigos.lote(q); }
 }

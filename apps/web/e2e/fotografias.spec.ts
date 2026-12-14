@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { guardarCatalogo } from "./soporte-catalogo";
+import { guardarCatalogo, elegirCatalogo } from "./soporte-catalogo";
 import { readFileSync } from "node:fs";
 
 const fotografia = { name: "fotografia de prueba.png", mimeType: "image/png", buffer: readFileSync("public/catalogo-original/chorizo-coctelero.png") };
@@ -18,7 +18,7 @@ for (const grupo of ["familia", "producto"] as const) {
     let editor = page.getByRole("region", { name: "Crear catálogo" });
     const nombre = `Fotografía QA ${grupo} ${Date.now()}`;
     await editor.getByLabel("Nombre", { exact: true }).fill(nombre);
-    if (grupo === "producto") await editor.getByRole("combobox", { name: "Familia", exact: true }).selectOption({ label: "Chorizos" });
+    if (grupo === "producto") await elegirCatalogo(editor,"Familia","Chorizos");
     const entrada = () => editor.getByLabel("Fotografía", { exact: true });
     await entrada().setInputFiles({ name: "no-es-foto.txt", mimeType: "text/plain", buffer: Buffer.from("prueba") });
     await expect(page.getByRole("alert").filter({ hasText: "Selecciona una fotografía" })).toBeVisible();

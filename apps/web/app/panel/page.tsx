@@ -444,7 +444,7 @@ export default async function Panel({
               <section className="card card-modulo">
                 <div className="card-cabecera">
                   <div><span className="eyebrow">CONDICIÓN COMERCIAL</span><h2>Decisiones sobre lotes</h2><p>Liberar o bloquear no cambia la existencia física.</p></div>
-                  <Modal boton="Gestionar condición" titulo="Cambiar condición del lote" descripcion="La decisión quedará registrada con usuario, fecha y motivo.">
+                  <Modal boton="Gestionar condición" titulo="Cambiar condición del lote" descripcion="La decisión quedará registrada con usuario, fecha y motivo." amplio>
                     <FormularioCondicionLote lotes={itemsLotes} operacionClave={randomUUID()} />
                   </Modal>
                 </div>
@@ -476,10 +476,9 @@ export default async function Panel({
               <section className="card card-modulo">
                 <div className="card-cabecera card-cabecera-vertical">
                   <div><span className="eyebrow">AUDITORÍA</span><h2>Historial de condición</h2></div>
-                  <form method="get" className="filtro-inline">
+                  <form method="get" className="filtro-historial">
                     <input type="hidden" name="vista" value="condiciones" />
-                    <SelectorInventario key={parametros.historialCondicionLoteId ?? 'sin-lote'} tipo="lotes" visual iniciales={opcionesHistorial} id="historialCondicionLoteId" name="historialCondicionLoteId" value={parametros.historialCondicionLoteId} etiqueta="Ver historial de condición" />
-                    <button type="submit" className="boton boton-secundario">Consultar</button>
+                    <SelectorInventario key={parametros.historialCondicionLoteId ?? 'sin-lote'} tipo="lotes" consultar iniciales={opcionesHistorial} id="historialCondicionLoteId" name="historialCondicionLoteId" value={parametros.historialCondicionLoteId} etiqueta="Ver historial de condición" />
                   </form>
                 </div>
 
@@ -637,10 +636,9 @@ export default async function Panel({
 
               <div className="barra-filtros barra-historial">
                 <div className="historial-etiqueta"><Icono nombre="historial" tamano={19} /><span>Historial por lote</span></div>
-                <form method="get" className="filtro-inline">
+                <form method="get" className="filtro-historial">
                   <input type="hidden" name="vista" value="movimientos" />
-                  <SelectorInventario key={parametros.historialLoteId ?? 'sin-lote'} tipo="lotes" visual iniciales={opcionesHistorial} id="historialLoteId" name="historialLoteId" value={parametros.historialLoteId} etiqueta="Ver historial del lote" />
-                  <button type="submit" className="boton boton-secundario">Consultar</button>
+                  <SelectorInventario key={parametros.historialLoteId ?? 'sin-lote'} tipo="lotes" visual consultar iniciales={opcionesHistorial} id="historialLoteId" name="historialLoteId" value={parametros.historialLoteId} etiqueta="Ver historial del lote" />
                 </form>
               </div>
 

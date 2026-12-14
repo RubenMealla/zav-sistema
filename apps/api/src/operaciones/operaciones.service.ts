@@ -603,7 +603,7 @@ export class OperacionesService {
   }
   async disponibilidad(actor: Actor) {
     if (actor.rol === 'ADMINISTRADOR') {
-      const rows = await disponibilidadDespacho(this.db);
+      const rows = await disponibilidadDespacho(this.db, undefined, true);
       return {
         items: rows.map((p) => ({
           productoId: p.id,
@@ -612,6 +612,16 @@ export class OperacionesService {
           presentacion: p.presentacion,
           cantidadDisponible: p.disponible,
           cantidadComprometida: p.comprometido,
+          familia: p.familia,
+          familiaId: p.familia_id,
+          productoComercialId: p.producto_comercial_id,
+          cantidadFisica: p.fisico_total,
+          cantidadLiberadaVigente: p.fisico,
+          cantidadRetenida: p.retenido,
+          cantidadBloqueada: p.bloqueado,
+          cantidadVencida: p.vencido,
+          proximoVencimiento: p.proximo_vencimiento,
+          lotesElegibles: p.lotes_elegibles,
         })),
       };
     }
