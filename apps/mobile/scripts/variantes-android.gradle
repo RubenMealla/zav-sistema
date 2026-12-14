@@ -1,0 +1,91 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
+
+// Solo se aplica al proyecto generado por el preparador local de variantes.
+abstract class ZavExpoConfigTask extends DefaultTask {
+    @Input abstract Property<String> getCanal()
+    @InputFile abstract RegularFileProperty getLanzador()
+    @Internal abstract DirectoryProperty getMovil()
+    @OutputDirectory abstract DirectoryProperty getDestino()
+    @Inject abstract ExecOperations getExecOperations()
+
+    @TaskAction
+    void generar() {
+        execOperations.exec {
+            workingDir movil.get().asFile
+            commandLine "node", lanzador.get().asFile.absolutePath, canal.get(),
+                "--config", destino.get().asFile.absolutePath
+        }
+    }
+}
+
+def movilDir = rootProject.layout.projectDirectory.dir("..")
+def lanzadorZav = movilDir.file("scripts/ejecutar-variante-android.cjs")
+
+android {
+    flavorDimensions += "canal"
+    productFlavors {
+        qa {
+            dimension "canal"
+            applicationId "bo.zav.gestion.vendedor.qa"
+            manifestPlaceholders = [zavLabel: "ZAV Vendedor QA", zavCleartext: "true"]
+        }
+        production {
+            dimension "canal"
+            applicationId "bo.zav.gestion.vendedor"
+            manifestPlaceholders = [zavLabel: "ZAV Vendedor", zavCleartext: "false"]
+        }
+    }
+    buildTypes {
+        release {
+            // El asistente de firma debe suministrar la clave correspondiente.
+            signingConfig = null
+        }
+    }
+}
+
+androidComponents {
+    // Ambas opciones son APK autónomos: sin Metro externo ni variantes debug.
+    beforeVariants(selector().all()) { builder ->
+        if (builder.buildType != "release") builder.enable = false
+    }
+    onVariants(selector().all()) { variant ->
+        def canal = [qaRelease: "qa", productionRelease: "release"][variant.name]
+        if (canal == null) throw new GradleException("Variante ZAV desconocida: " + variant.name)
+        def nombre = variant.name.capitalize()
+        // RNGP 0.86.3 registra esta tarea en su callback onVariants anterior.
+        tasks.named("createBundle" + nombre + "JsAndAssets").configure {
+            nodeExecutableAndArgs.set(["node", lanzadorZav.asFile.absolutePath, canal])
+            inputs.file(lanzadorZav.asFile)
+            inputs.file(movilDir.file("app.json").asFile)
+            inputs.property("zavCanal", canal)
+        }
+        def configTask = tasks.register("generarConfigZav" + nombre, ZavExpoConfigTask) {
+            it.canal.set(canal)
+            it.lanzador.set(lanzadorZav)
+            it.movil.set(movilDir)
+            it.destino.set(layout.buildDirectory.dir("generated/assets/zav/" + variant.name))
+            it.outputs.upToDateWhen { false }
+        }
+        // El asset de la aplicación tiene prioridad sobre el app.config de
+        // expo-constants (biblioteca compartida por los dos sabores).
+        variant.sources.assets.addGeneratedSourceDirectory(configTask, { it.destino })
+    }
+}
+
+def verificarProduccionZav = tasks.register("verificarProduccionZav", Exec) {
+    workingDir movilDir.asFile
+    commandLine "node", lanzadorZav.asFile.absolutePath, "release", "--verificar"
+}
+tasks.matching { it.name == "preProductionReleaseBuild" }.configureEach {
+    dependsOn(verificarProduccionZav)
+}

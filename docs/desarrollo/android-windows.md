@@ -42,3 +42,15 @@ Un solo repositorio para VS Code (raíz) y Android Studio (apps/mobile/android).
 Ejecutar node --test scripts/preparar-android.test.mjs y node scripts/verificar-version.mjs --estable. Validar desde Windows real: clon limpio, sincronización, APK firmado QA autónomo, verificación de los ABI y prueba en emulador y celular. Las pruebas de lógica no reemplazan Gradle ni pruebas físicas. Si Ninja falla, conservar el mensaje completo Stat(...) y la ruta efectiva de CMakeCache.txt. No borrar cachés globales, deshabilitar la arquitectura nueva ni degradar dependencias como solución general.
 
 Referencias: https://docs.swmansion.com/react-native-reanimated/docs/guides/building-on-windows/ ; https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html ; https://pnpm.io/settings
+
+## Selección gráfica de variantes (candidato)
+
+Después de una preparación exitosa y sin cambios de lockfile, cerrar Android Studio y ejecutar desde la raíz:
+
+    node scripts/preparar-android.mjs variantes --regenerar --reutilizar-dependencias --abrir
+
+La opción de reutilizar omite la instalación; solo usar cuando las dependencias existentes corresponden al lockfile actual. El preparador conserva el Android anterior, genera el proyecto con namespace base y aplica dos product flavors. El modo `variantes` es local y no modifica el workflow oficial ni la generación Expo por canal. Los dos APK son autónomos; no se ofrecen variantes debug.
+
+En Android Studio: View → Tool Windows → Build Variants → app → qaRelease. Build → Generate Signed App Bundle or APK → APK → clave QA existente → qaRelease. `productionRelease` aparece en la selección pero se bloquea al compilar fuera de main estable y limpio; la firma oficial y publicación requieren autorización separada. No usar firma debug ni la QA para actualizar producción. El modo variantes usa un proceso Node por tarea para imponer canal, URL y exclusiones Metro, y un asset app.config por variante. Validar que el APK QA contenga package .qa, etiqueta QA, URL QA, HTTP permitido y config Expo de QA; para producción verificar ID canónico, etiqueta sin QA, URL productiva y ausencia de consola QA/HTTP, solo en una etapa autorizada. No instalar un APK sobre datos existentes con otra firma.
+
+Pendiente de ensayo real de Gradle/Android Studio y comprobación de los APK. Si la sincronización de variantes falla, conservar evidencia y usar el preparador QA por canal anterior con --regenerar --reutilizar-dependencias. No reinstalar dependencias para alternar canales.

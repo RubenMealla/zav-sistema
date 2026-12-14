@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { transformarAndroidVariantes } from './configurar-variantes-android.mjs';
+import varianteAndroid from '../apps/mobile/scripts/ejecutar-variante-android.cjs';
 import { perfilAndroid, validarRutaWindows, ajustarGradleProperties, soloScriptsPrebuild, comandoInstalacion, validarPoliticaWindows, validarInstaladorArgon2 } from './preparar-android.mjs';
 
 test('canales con orígenes distintos y rechazo de nombres desconocidos', () => {
@@ -49,4 +51,31 @@ test('solo admite los instaladores fijados en el lockfile', () => {
   assert.throws(() => validarInstaladorArgon2(argon, {...gyp, bin: {'node-gyp-build-test':'../build-test.js'}}));
   assert.throws(() => validarInstaladorArgon2({...argon,version:'0.45.2'},gyp));
   assert.throws(() => validarInstaladorArgon2(argon,{...gyp,bin:{'node-gyp-build-test':'otro.js'}}));
+});
+
+test('variantes Android no heredan variables públicas de otro canal', () => {
+  const base = { EXPO_PUBLIC_BUILD_CHANNEL: 'release', EXPO_PUBLIC_API_BASE_URL: 'https://incorrecta.test', EXPO_PUBLIC_OTRA: 'residuo', PATH: 'node' };
+  const qa = varianteAndroid.entornoVariante('qa', base);
+  const prod = varianteAndroid.entornoVariante('release', qa);
+  assert.equal(qa.EXPO_PUBLIC_BUILD_CHANNEL, 'qa');
+  assert.equal(qa.EXPO_PUBLIC_API_BASE_URL, 'https://zav-api-catalogo-qa.onrender.com');
+  assert.equal(prod.EXPO_PUBLIC_BUILD_CHANNEL, 'release');
+  assert.equal(prod.EXPO_PUBLIC_API_BASE_URL, 'https://zav-api-2026.onrender.com');
+  assert.equal(prod.EXPO_PUBLIC_OTRA, undefined);
+  assert.equal(prod.PATH, 'node');
+  assert.equal(prod.EXPO_NO_DOTENV, '1');
+  assert.throws(() => varianteAndroid.entornoVariante('variantes'));
+});
+test('Android base conserva namespace, aplica flavors y controla nombre/HTTP por variante', () => {
+  const gradle = 'android {\n namespace "bo.zav.gestion.vendedor"\n defaultConfig { applicationId "bo.zav.gestion.vendedor" }\n}\n';
+  const manifest = '<manifest><application android:label="@string/app_name" android:usesCleartextTraffic="true"><activity><data android:scheme="bo.zav.gestion.vendedor"/></activity></application></manifest>';
+  const salida = transformarAndroidVariantes(gradle, manifest);
+  assert.match(salida.gradle, /variantes-android\.gradle/);
+  assert.match(salida.gradle, /namespace "bo\.zav\.gestion\.vendedor"/);
+  assert.ok(salida.manifest.includes('android:label="' + '$' + '{zavLabel}"'));
+  assert.ok(salida.manifest.includes('android:usesCleartextTraffic="' + '$' + '{zavCleartext}"'));
+  assert.ok(salida.manifest.includes('android:scheme="' + '$' + '{applicationId}"'));
+  assert.equal(salida.manifest.split('usesCleartextTraffic').length, 2);
+  assert.throws(() => transformarAndroidVariantes(salida.gradle, manifest));
+  assert.throws(() => transformarAndroidVariantes(gradle.replace('applicationId "bo.zav.gestion.vendedor"', 'applicationId "bo.zav.gestion.vendedor.qa"'), manifest));
 });

@@ -78,3 +78,10 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 ### Lote 4: contraste con manifiestos publicados
 
 - Windows, SHA e52187c: 7/7 pruebas y 1127 paquetes instalados correctamente con lockfile congelado; la guarda rechazó `./build-test.js`, ruta real del manifiesto node-gyp-build 4.8.4. Se restauraron las dependencias anteriores. Se admite exclusivamente la ruta equivalente con o sin `./`; se conserva rechazo de otras rutas/versiones. Antes de publicar se verificó sintaxis, 7 pruebas, versión, seguridad de archivos, manifiestos npm reales y hash/verificación Argon2id en Linux aislado. Quinto commit de diez; validación Windows, APK y Ninja pendientes. Sin cambio de versión, firmas ni producción.
+
+
+### Lote 5: variantes gráficas Android (solicitud del propietario)
+
+- Validación Windows del SHA 3756ca6: siete pruebas, instalación congelada de 1127 paquetes (44.7 s), hash/verificación Argon2id, Prebuild QA y apertura de Android Studio desde el repositorio original correctos. La captura muestra módulos nativos; no acredita APK ni prueba de Ninja.
+- Se incorpora modo local `variantes`, con namespace base y qaRelease/productionRelease, canal por tarea RNGP, manifiesto parametrizado y asset Expo por variante. Se deshabilitan variantes debug, firma debug implícita y compilación productiva fuera de main estable limpio. Se preserva el workflow oficial, firmas y versión 1.1.1/build 10110. Reutilización explícita de dependencias evita repetir instalación si lockfile no cambió.
+- Contraste con paquetes publicados RNGP 0.86.3, Expo Constants 57.0.25 y plantilla Expo 57.0.34. Falta sincronización real y verificación del APK firmado por variante. Sexto commit de diez; no se publica release. Advertencia npm anterior Argon2 0.45.1 pendiente de evaluación aparte de este cambio.

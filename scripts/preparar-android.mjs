@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validarOrigenApi } from '../apps/mobile/src/lib/direccion-api.ts';
+import { configurarAndroidVariantes } from './configurar-variantes-android.mjs';
 
 const raiz = fileURLToPath(new URL('../', import.meta.url));
 const movil = join(raiz, 'apps', 'mobile');
@@ -104,9 +105,11 @@ function ejecutar(cmd, args, opts = {}) {
 
 function preparar() {
   const [canal, ...opciones] = process.argv.slice(2);
-  const permitidas = ['--regenerar', '--renovar-dependencias', '--abrir', '--diagnostico'];
+  const permitidas = ['--regenerar', '--renovar-dependencias', '--reutilizar-dependencias', '--abrir', '--diagnostico'];
   if (opciones.some(o => !permitidas.includes(o))) throw new Error('Opciones: ' + permitidas.join(', '));
-  const perfil = perfilAndroid(canal);
+  const variantes = canal === 'variantes';
+  const perfil = perfilAndroid(variantes ? 'release' : canal);
+  if (opciones.includes('--renovar-dependencias') && opciones.includes('--reutilizar-dependencias')) throw new Error('Selecciona renovar o reutilizar dependencias, no ambos.');
   if (process.platform !== 'win32') throw new Error('Preparador gráfico para Windows. Linux conserva el procedimiento CI.');
   const avisoRuta = validarRutaWindows(raiz);
   if (avisoRuta) console.warn(avisoRuta);
@@ -167,8 +170,9 @@ function preparar() {
   const rutas = [[join(raiz, 'node_modules'), 'node_modules'], ...['api', 'web', 'mobile'].map(a => [join(raiz, 'apps', a, 'node_modules'), a + '-node_modules'])];
   const movidas = [];
   const renovar = opciones.includes('--renovar-dependencias');
+  const reutilizar = opciones.includes('--reutilizar-dependencias');
   const instalacion = comandoInstalacion(hayWebOApi);
-  if (!renovar && hayWebOApi) {
+  if (!renovar && !reutilizar && hayWebOApi) {
     throw new Error('Hay dependencias compartidas existentes. Para prepararlas con respaldo usa --renovar-dependencias. Antes detén API, web y Metro.');
   }
   if (hayWebOApi) {
@@ -187,7 +191,8 @@ function preparar() {
       }
       renovacionCompleta = true;
     }
-    ejecutar('cmd.exe', ['/d', '/c', instalacion], { stdio: 'inherit', env: entorno });
+    if (!reutilizar) ejecutar('cmd.exe', ['/d', '/c', instalacion], { stdio: 'inherit', env: entorno });
+    else console.log('Reutilizando dependencias existentes; no se ejecuta pnpm install.');
     const req = createRequire(join(movil, 'package.json'));
     req.resolve('expo/package.json');
     req.resolve('react-native-worklets/package.json');
@@ -234,18 +239,20 @@ function preparar() {
   if (!contenido.includes('tasks.named("updateDaemonJvm")')) {
     writeFileSync(gradle, contenido + '\n// Usar el JDK instalado, sin descargar toolchains para otras plataformas.\ntasks.named("updateDaemonJvm") {\n    toolchainPlatforms = []\n}\n');
   }
+  if (variantes) configurarAndroidVariantes(android);
   // Solo valores públicos; los secretos de firma nunca se escriben aquí.
   const envLocal = join(movil, '.env.local');
-  const publico = Object.entries(perfil).filter(([k]) => k.startsWith('EXPO_PUBLIC_')).map(([k, v]) => k + '=' + v).join('\n') + '\n';
+  const perfilLocal = variantes ? perfilAndroid('qa') : perfil;
+  const publico = Object.entries(perfilLocal).filter(([k]) => k.startsWith('EXPO_PUBLIC_')).map(([k, v]) => k + '=' + v).join('\n') + '\n';
   if (!existsSync(envLocal) || readFileSync(envLocal, 'utf8') !== publico) {
     conservar(envLocal, 'mobile.env.local');
     writeFileSync(envLocal, publico);
   }
   if (ejecutar('git', ['status', '--porcelain'])) throw new Error('La preparación produjo cambios versionados. Revisarlos antes de compilar.');
-  console.log('Android preparado: ' + canal + ' | ' + perfil.EXPO_PUBLIC_API_BASE_URL + ' | Ninja ' + ninjaVersion);
+  console.log('Android preparado: ' + canal + ' | ' + (variantes ? 'qaRelease y productionRelease (protegida)' : perfil.EXPO_PUBLIC_API_BASE_URL) + ' | Ninja ' + ninjaVersion);
   console.log('Usa el asistente Generate Signed App Bundle or APK y una clave correspondiente al canal.');
   if (opciones.includes('--abrir')) {
-    const ide = spawn(studio, [android], { detached: true, stdio: 'ignore', env: entorno });
+    const ide = spawn(studio, [android], { detached: true, stdio: 'ignore', env: { ...entorno, ...perfilLocal } });
     ide.on('error', e => { console.error(e.message); process.exitCode = 1; });
     ide.unref();
   }
