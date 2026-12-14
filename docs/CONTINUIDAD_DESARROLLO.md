@@ -108,3 +108,5 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 ### Política de autenticación
 
 - JWT HS256 de 15 minutos renovable únicamente con token vigente mediante POST auth/renovar, con inicio firmado y límite absoluto de 8 horas. Sin tabla nueva. Huella HMAC de la credencial invalida tokens anteriores al cambiar la contraseña; no se adjunta hash a la solicitud. Tokens emitidos antes de este cambio exigirán un nuevo login al desplegar. Renovación de web y móvil en lotes siguientes; no se habilita producción hasta validación integral.
+
+- Web: renovación desde eventos confiables de interacción (puntero, teclado, desplazamiento), limitada a una cada 30 segundos; las actualizaciones automáticas no renuevan. Cookie HttpOnly por sesión y puntero independiente previenen resurrección por respuesta tardía tras cerrar sesión. Landing reutiliza sesión válida. Pruebas visuales y expiración extremo a extremo pendientes. La duración efectiva es 15 minutos desde la última renovación, con diferencia de hasta 30 segundos por limitación de frecuencia.

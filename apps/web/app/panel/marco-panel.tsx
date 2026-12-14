@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ActividadSesion } from '../componentes/actividad-sesion';
 import type { ReactNode } from 'react';
 import { cerrarSesion } from '../acciones';
 import { Icono } from '../componentes/icono';
@@ -45,6 +46,7 @@ export function MarcoPanel({ vista, perfil, children }: {
 
   return (
     <div className="app-shell">
+      <ActividadSesion/>
       <a className="saltar-contenido" href="#contenido-panel">Saltar al contenido</a>
 
       <aside className="sidebar">

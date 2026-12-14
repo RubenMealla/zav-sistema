@@ -5,7 +5,7 @@ import { MarcoPanel, vistas, type Vista } from './marco-panel';
 import { limiteSeguro, paginaSegura } from './lib/paginacion-panel';
 import { mensajes, mensajesOk } from './lib/mensajes-panel';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
+import { leerSesionWeb } from '../lib/sesion-servidor';
 import { redirect } from 'next/navigation';
 import { AvisoOperacion } from './aviso-operacion';
 import { randomUUID } from "node:crypto";
@@ -125,7 +125,7 @@ export default async function Panel({
     pedidoHasta?: string;
   }>;
 }) {
-  const token = (await cookies()).get('zav_acceso')?.value;
+  const token = (await leerSesionWeb()).token;
   if (!token) redirect('/acceso?error=sesion&codigo=401');
 
   const parametros = await searchParams;

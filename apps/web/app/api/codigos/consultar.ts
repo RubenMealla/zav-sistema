@@ -1,8 +1,8 @@
-import { cookies } from 'next/headers';
+import { leerSesionWeb } from '../../lib/sesion-servidor';
 import { API_BASE_URL } from '../../lib/api-servidor';
 
 export async function consultarCodigo(req: Request, tipo: 'producto' | 'lote') {
-  const token = (await cookies()).get('zav_acceso')?.value;
+  const token = (await leerSesionWeb()).token;
   if (!token) return Response.json({ message: 'La sesión venció. Vuelve a ingresar.' }, { status: 401 });
   try {
     const respuesta = await fetch(`${API_BASE_URL}/api/v1/codigos/${tipo}${new URL(req.url).search}`, {

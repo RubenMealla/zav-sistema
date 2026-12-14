@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { leerSesionWeb } from '../../../lib/sesion-servidor';
 import { API_BASE_URL } from "../../../lib/api-servidor";
 
 async function reenviar(
@@ -12,7 +12,7 @@ async function reenviar(
     ruta.some((s) => !/^[a-zA-Z0-9-]+$/.test(s))
   )
     return Response.json({ message: "Ruta no permitida." }, { status: 404 });
-  const token = (await cookies()).get("zav_acceso")?.value;
+  const token = (await leerSesionWeb()).token;
   if (!token)
     return Response.json(
       { message: "La sesión venció. Vuelve a ingresar." },

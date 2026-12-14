@@ -48,9 +48,11 @@ function FotoCatalogo({
 export function LandingPublica({
   catalogo,
   errorCatalogo = false,
+  sesion = false,
 }: {
   catalogo: FamiliaPublica[];
   errorCatalogo?: boolean;
+  sesion?: boolean;
 }) {
   const familias = catalogo;
   const destacados = familias
@@ -140,7 +142,7 @@ export function LandingPublica({
             ))}
           </nav>
           <Link className="publico-acceso" href="/acceso">
-            Acceso interno <Icono nombre="flecha" tamano={15} />
+            {sesion ? 'Volver al panel' : 'Acceso interno'} <Icono nombre="flecha" tamano={15} />
           </Link>
         </div>
       </header>
@@ -367,7 +369,7 @@ export function LandingPublica({
               <span>Tarija, Bolivia</span>
             </div>
             <Link className="publico-link" href="/acceso">
-              Acceso interno
+              {sesion ? 'Volver al panel' : 'Acceso interno'}
             </Link>
           </div>
         </div>

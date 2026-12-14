@@ -1,6 +1,6 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { leerSesionWeb } from '../lib/sesion-servidor';
 import { redirect } from 'next/navigation';
 import { claveErrorOperacion, parametrosError } from './errores-operacion';
 
@@ -23,7 +23,7 @@ function extraerDetalle(cuerpo: unknown) {
 }
 
 async function enviar(ruta: string, datos: Record<string, unknown>, metodo: 'POST' | 'PATCH' = 'POST'): Promise<ResultadoEnvio> {
-  const token = (await cookies()).get('zav_acceso')?.value;
+  const token = (await leerSesionWeb()).token;
   if (!token) redirect('/acceso?error=sesion&codigo=401');
   try {
     const r = await fetch(`${API}${ruta}`, {
