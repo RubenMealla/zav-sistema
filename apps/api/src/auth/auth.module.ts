@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsuarioEntity } from '../database/entities/usuario.entity.js';
 import { UsuariosController } from './usuarios.controller.js';
 import { UsuariosService } from './usuarios.service.js';
+import { INACTIVIDAD_SEGUNDOS } from './sesion-politica.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
@@ -22,7 +23,7 @@ import { RolesGuard } from './roles.guard.js';
         }
         return {
           secret: secreto,
-          signOptions: { algorithm: 'HS256' as const, expiresIn: '15m' as const },
+          signOptions: { algorithm: 'HS256' as const, expiresIn: INACTIVIDAD_SEGUNDOS },
           verifyOptions: { algorithms: ['HS256' as const] },
         };
       },

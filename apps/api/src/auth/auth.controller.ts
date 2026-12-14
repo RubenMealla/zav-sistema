@@ -13,6 +13,13 @@ export class AuthController {
     return this.autenticacion.iniciarSesion(cuerpo);
   }
 
+  @Post('renovar')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  renovar(@Req() solicitud: SolicitudAutenticada) {
+    return this.autenticacion.renovar(solicitud.usuario!,solicitud.sesion!);
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   perfil(@Req() solicitud: SolicitudAutenticada) {

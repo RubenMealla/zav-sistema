@@ -1,4 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { duracionSesion, huellaCredencial } from './sesion-politica.js';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -6,7 +8,8 @@ import { UsuarioEntity } from '../database/entities/usuario.entity.js';
 
 export interface SolicitudAutenticada {
   headers: { authorization?: string };
-  usuario?: UsuarioEntity;
+  usuario?: Omit<UsuarioEntity,'contrasenaHash'>;
+  sesion?: {inicio:number;credencial:string};
 }
 
 @Injectable()
@@ -15,6 +18,7 @@ export class JwtAuthGuard implements CanActivate {
     private readonly jwt: JwtService,
     @InjectRepository(UsuarioEntity)
     private readonly usuarios: Repository<UsuarioEntity>,
+    private readonly config: ConfigService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -23,19 +27,19 @@ export class JwtAuthGuard implements CanActivate {
     const token = typeof cabecera === 'string' ? /^Bearer ([^\s]+)$/.exec(cabecera)?.[1] : undefined;
     if (!token) throw new UnauthorizedException('No autenticado.');
 
-    let sub: unknown;
+    let contenido: {sub?:unknown;inicio?:unknown;credencial?:unknown};
     try {
-      const contenido = await this.jwt.verifyAsync<{ sub?: unknown }>(token);
-      sub = contenido.sub;
+      contenido = await this.jwt.verifyAsync<typeof contenido>(token);
     } catch {
       throw new UnauthorizedException('Token invalido o vencido.');
     }
-    if (typeof sub !== 'string') throw new UnauthorizedException('Token invalido.');
-
-    // Reconsultar la cuenta impide usar un JWT de un usuario desactivado.
-    const usuario = await this.usuarios.findOne({ where: { id: sub, activo: true } });
-    if (!usuario) throw new UnauthorizedException('Cuenta no disponible.');
-    solicitud.usuario = usuario;
+    const {sub,inicio,credencial}=contenido;
+    if (typeof sub !== 'string' || typeof inicio !== 'number' || typeof credencial !== 'string') throw new UnauthorizedException('Token inválido. Inicia sesión nuevamente.');
+    duracionSesion(inicio);
+    const usuario = await this.usuarios.findOne({ where: { id: sub, activo: true }, select:{id:true,nombre:true,identificador:true,rol:true,activo:true,creadoEn:true,contrasenaHash:true} });
+    if (!usuario?.contrasenaHash || huellaCredencial(usuario.contrasenaHash,this.config.getOrThrow<string>('JWT_SECRET')) !== credencial) throw new UnauthorizedException('Cuenta o credencial no disponible. Vuelve a ingresar.');
+    solicitud.usuario = {id:usuario.id,nombre:usuario.nombre,identificador:usuario.identificador,rol:usuario.rol,activo:usuario.activo,creadoEn:usuario.creadoEn};
+    solicitud.sesion = {inicio,credencial};
     return true;
   }
 }

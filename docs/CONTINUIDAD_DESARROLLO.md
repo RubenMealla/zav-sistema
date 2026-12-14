@@ -104,3 +104,7 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 ### Catálogo y formularios de ensayo
 
 - Orden actual por familia/producto y siguiente sugerido, consulta de SKU (incluye inactivos) y nueva comprobación antes del guardado; UNIQUE sigue siendo autoridad. Selectores de presentación y empaque conservan valores históricos; peso separado; precio numérico y positivo para nuevas confirmaciones, cero provisional/histórico compatible con Anexo H. Validaciones de campo compartidas muestran motivo y conservan el modelo de datos. Pendiente comprobación funcional en navegador.
+
+### Política de autenticación
+
+- JWT HS256 de 15 minutos renovable únicamente con token vigente mediante POST auth/renovar, con inicio firmado y límite absoluto de 8 horas. Sin tabla nueva. Huella HMAC de la credencial invalida tokens anteriores al cambiar la contraseña; no se adjunta hash a la solicitud. Tokens emitidos antes de este cambio exigirán un nuevo login al desplegar. Renovación de web y móvil en lotes siguientes; no se habilita producción hasta validación integral.
