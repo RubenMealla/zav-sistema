@@ -66,3 +66,9 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 - El propietario solicita mantener su carpeta habitual de VS Code. Se elimina la obligación de clonar en C:\z: el preparador acepta rutas locales sin espacios, advierte si son extensas y añade diagnóstico sin cambios. La reducción de rutas pnpm sigue siendo una hipótesis de solución, no un APK certificado.
 - Si API/web tienen dependencias instaladas, se requiere renovación con respaldo, instalación completa congelada y verificación Argon2/Next; ante fallo se aparta la nueva instalación y se restauran las carpetas anteriores. No se modifican configuraciones API/web, datos, firmas ni producción. No borrar C:\z ni respaldos.
 - Sobre bf7ce9f se aprobaron 4 pruebas de lógica, sintaxis, versiones y control de archivos (401) en clon Linux/Node 24.24.0. La instalación del sandbox no terminó antes de expirar; no se da por aprobada. Validar el nuevo SHA y ejecutar primero diagnóstico en Windows. Segundo commit de 10, sin cambio de versión.
+
+
+### Lote 3: instalación Windows y Argon2
+
+- Diagnóstico del propietario sobre 1256a61 aprobado en el repositorio original: Git limpio, Java 17, Ninja 1.12.1 y rutas largas habilitadas. La instalación completa volvió a fallar en el lanzador node-gyp-build (MODULE_NOT_FOUND), y el preparador restauró las carpetas anteriores. No se generó Android ni se tocó producción.
+- Se aplica una excepción limitada al preparador Windows: instalación congelada sin ejecución automática de hooks, guardas sobre allowBuilds/manifiestos y versiones fijadas, prueba directa del binario precompilado y comprobación positiva/negativa Argon2id. Sin cambio de lockfile, política de seguridad ni CI Linux. No hay fallback silencioso si falla la comprobación; se conserva recuperación. Tercer commit de diez; pruebas unitarias y ensayo Windows pendientes para el nuevo SHA. El fallo Ninja release sigue sin resolver.
