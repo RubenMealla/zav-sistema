@@ -1,12 +1,12 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { iniciarSesionWeb, cerrarSesionWeb } from './lib/sesion-servidor';
+import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 
 import { API_BASE_URL as API } from './lib/api-servidor';
-const COOKIE = 'zav_acceso';
 
-type RespuestaLogin = { accessToken?: string; usuario?: { rol?: string } };
+type RespuestaLogin = { accessToken?: string; expiresIn?: number; usuario?: { rol?: string } };
 
 export async function iniciarSesion(formulario: FormData) {
   const identificador = String(formulario.get('identificador') ?? '').trim();
@@ -42,17 +42,13 @@ export async function iniciarSesion(formulario: FormData) {
     redirect('/acceso?error=permisos&codigo=403');
   }
 
-  (await cookies()).set(COOKIE, datos.accessToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 15 * 60,
-  });
-  redirect('/panel?mensaje=sesion-iniciada');
+  if (!datos.expiresIn || !Number.isSafeInteger(datos.expiresIn) || datos.expiresIn < 1 || datos.expiresIn > 900)
+    redirect('/acceso?error=servicio&codigo=RESPUESTA_INVALIDA');
+  await iniciarSesionWeb(datos.accessToken,datos.expiresIn);
+  redirect(`/panel?mensaje=sesion-iniciada&aviso=${randomUUID()}`);
 }
 
 export async function cerrarSesion() {
-  (await cookies()).delete(COOKIE);
+  await cerrarSesionWeb();
   redirect('/acceso?mensaje=sesion-cerrada');
 }

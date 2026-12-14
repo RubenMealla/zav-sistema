@@ -117,6 +117,10 @@ export function iniciarSesion(identificador: string, contrasena: string) {
   });
 }
 
+export function renovarSesion(token: string) {
+  return solicitud<Sesion>('/api/v1/auth/renovar',{method:'POST'},token);
+}
+
 export function perfil(token: string) {
   return solicitud<Sesion['usuario']>('/api/v1/auth/me', {}, token);
 }

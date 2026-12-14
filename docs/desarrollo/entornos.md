@@ -36,3 +36,6 @@ El APK QA permite HTTPS remoto y HTTP únicamente sobre IP privada con puerto; s
 ### QA remoto dedicado
 
 El proyecto Neon `zav-sistema-qa` es independiente de producción, con PostgreSQL 18, rama `qa` y base vacía `zav_qa`. No contiene copias de datos comerciales. El Blueprint `deploy/render-qa.yaml` está destinado únicamente a adoptar el servicio existente `zav-api-catalogo-qa` en Render (plan free, auto-sync desactivado). No incluye recursos productivos. Antes de aprobar el plan, verificar el servicio exacto y guardar `DATABASE_URL` directa de esa base mediante los secretos de Render, nunca en Git. El arranque rechaza cualquier otro hostname, base o rol, utiliza un JWT QA separado y aplica exclusivamente las migraciones existentes. Render genera contraseñas independientes para `admin@zav.test` y `vendedor@zav.test`; las cuentas se crean una sola vez sin resetear datos ni cambiar contraseñas existentes. El propietario puede consultar las variables QA en el panel privado del servicio. No publicar los valores.
+
+
+Para preparar Android Studio desde Windows con los perfiles separados y conservar los archivos generados anteriores, consultar [Compilación Android reproducible](android-windows.md). El preparador no distribuye APK ni configura credenciales de firma.

@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { leerSesionWeb } from '../lib/sesion-servidor';
+import { redirect } from 'next/navigation';
+import { API_BASE_URL } from '../lib/api-servidor';
 import { IlustracionDespacho } from '../componentes/ilustracion-despacho';
 import { iniciarSesion } from '../acciones';
 import { BotonEnviar, CampoContrasena, Notificacion } from '../componentes/interacciones';
@@ -19,6 +22,12 @@ function etiquetaCodigo(codigo?: string) {
 
 export default async function Acceso({searchParams}:{searchParams:Promise<{error?:string;mensaje?:string;codigo?:string}>}) {
  const {error,mensaje,codigo}=await searchParams;
+ const token=(await leerSesionWeb()).token;
+ if(token && mensaje!=='sesion-cerrada' && error!=='sesion') {
+  let valido=false;
+  try { const r=await fetch(`${API_BASE_URL}/api/v1/auth/me`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store',signal:AbortSignal.timeout(8000)}); valido=r.ok && (await r.json()).rol==='ADMINISTRADOR'; } catch { /* permitir el acceso manual si falla la red */ }
+  if(valido) redirect('/panel');
+ }
  return <main className="acceso-layout">
   <section className="acceso-identidad" aria-label="ZAV, acceso interno">
    <div className="acceso-identidad-cabecera"><Link href="/" aria-label="ZAV, inicio" className="acceso-identidad-marca"><Marca compacta/></Link><span>GESTIÓN INTERNA</span></div>

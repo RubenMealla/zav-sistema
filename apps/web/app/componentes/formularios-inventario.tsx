@@ -6,7 +6,7 @@ import {
   registrarLote,
   registrarTraslado,
 } from '../panel/acciones';
-import { SelectorInventario } from './selector-inventario';
+import { FichaInventario, SelectorInventario, type OpcionInventario } from './selector-inventario';
 import { BotonEnviar } from './interacciones';
 import { manejarInvalido, limpiarInvalido, PATRON_CODIGO_LOTE } from './validacion-formularios';
 
@@ -15,13 +15,13 @@ type ProductoOpcion = {
   codigo: string;
   nombre: string;
   activo: boolean;
+  familia?: string;
+  presentacion?: string;
+  imagenId?: string | null;
+  imagenOriginal?: string | null;
 };
 
-type LoteOpcion = {
-  id: string;
-  codigo: string;
-  condicion: string;
-};
+type LoteOpcion = OpcionInventario & { condicion: string };
 
 function fechaHoyBolivia() {
   const partes = new Intl.DateTimeFormat('en-US', {
@@ -64,6 +64,7 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
   const [revisionCodigo, setRevisionCodigo] = useState(0);
   const [estadoCodigo, setEstadoCodigo] = useState<'listo' | 'cargando' | 'error'>('listo');
   const [codigoErrorSugerencia, setCodigoErrorSugerencia] = useState<string | null>(null);
+  const [verificacion, setVerificacion] = useState<{ codigo: string; disponible: boolean | null }>();
 
   const minimoVencimiento = useMemo(
     () => mayorFecha(hoy, sumarDias(elaboradoEl || hoy, 1)),
@@ -102,6 +103,23 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
     };
   }, [codigoAutomatico, elaboradoEl, productoId, revisionCodigo]);
 
+  useEffect(() => {
+    if (codigo.length < 2) return;
+    const controlador = new AbortController();
+    const temporizador = window.setTimeout(async () => {
+      try {
+        const respuesta = await fetch('/api/codigos/lote?codigo=' + encodeURIComponent(codigo), {cache:'no-store',signal:controlador.signal});
+        if (!respuesta.ok) throw new Error('No se pudo verificar.');
+        const datos = await respuesta.json() as { disponible?: boolean };
+        if (!controlador.signal.aborted) setVerificacion({codigo, disponible: datos.disponible ?? null});
+      } catch {
+        if (!controlador.signal.aborted) setVerificacion({codigo, disponible:null});
+      }
+    }, 250);
+    return () => { window.clearTimeout(temporizador); controlador.abort(); };
+  }, [codigo]);
+  const disponible = verificacion?.codigo === codigo ? verificacion.disponible : undefined;
+
   return (
     <form action={registrarLote} className="formulario formulario-modal" onInvalid={manejarInvalido} onInput={limpiarInvalido}>
       <input type="hidden" name="operacionClave" value={operacionClave} />
@@ -113,8 +131,8 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
         </header>
         <div className="form-grid">
           <div className="campo campo-ancho">
-            <div className="campo-etiqueta"><label htmlFor={`${baseId}-producto`}>Producto</label><span>Obligatorio</span></div>
-            <SelectorInventario tipo="productos" iniciales={productos.filter(p => p.activo)} id={`${baseId}-producto`} name="productoId" value={productoId} onChange={id => { setProductoId(id); if (codigoAutomatico) setCodigo(''); }} />
+            <div className="campo-etiqueta"><span>Producto</span><span>Obligatorio</span></div>
+            <SelectorInventario tipo="productos" visual iniciales={productos.filter(p => p.activo)} id={`${baseId}-producto`} name="productoId" value={productoId} onChange={id => { setProductoId(id); if (codigoAutomatico) setCodigo(''); }} />
           </div>
 
           <div className="campo campo-ancho">
@@ -153,9 +171,10 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
               {estadoCodigo === 'error'
                 ? `${codigoErrorSugerencia ?? 'ERROR'} · No se pudo calcular la sugerencia. Escribe el código del lote manualmente.`
                 : codigoAutomatico
-                  ? 'Generado automáticamente como TJ-ZAV-CÓDIGO_PRODUCTO-AAAAMMDD-##. Puedes editarlo, pero debe coincidir con el lote físico/etiquetado.'
+                  ? 'Generado automáticamente como TJ-ZAV-SKU-AAAAMMDD-##, sin duplicar el prefijo ZAV. Puedes editarlo, pero debe coincidir con el lote físico/etiquetado.'
                   : 'Código de lote editado manualmente. Usa “Regenerar” para recuperar la propuesta automática.'}
             </CampoAyuda>
+            {codigo.length >= 2 && <small role="status">{disponible === false ? 'El código ya está utilizado. Regenera la sugerencia o introduce el código físico correcto.' : disponible === true ? 'Código disponible; se volverá a comprobar al guardar.' : disponible === null ? 'No se pudo consultar la disponibilidad; el servidor la comprobará al guardar.' : 'Comprobando disponibilidad…'}</small>}
           </div>
 
           <div className="campo">
@@ -221,7 +240,7 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
       </div>
 
       <div className="modal-acciones">
-        <BotonEnviar disabled={productos.length === 0} confirmacion={{ titulo: 'Registrar lote e ingreso', mensaje: elaboracionHistorica ? 'La fecha de elaboración es anterior a hoy. Confirma que coincide con el lote físico antes de registrar el ingreso y su trazabilidad.' : 'Se creará el lote con su existencia inicial en Producción y Almacenamiento. La operación quedará en la trazabilidad.', confirmar: 'Sí, registrar lote' }}>
+        <BotonEnviar disabled={!productoId || disponible === false || estadoCodigo === "cargando"} confirmacion={{ titulo: 'Registrar lote e ingreso', mensaje: elaboracionHistorica ? 'La fecha de elaboración es anterior a hoy. Confirma que coincide con el lote físico antes de registrar el ingreso y su trazabilidad.' : 'Se creará el lote con su existencia inicial en Producción y Almacenamiento. La operación quedará en la trazabilidad.', confirmar: 'Sí, registrar lote' }}>
           Guardar lote e ingreso
         </BotonEnviar>
       </div>
@@ -229,8 +248,9 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
   );
 }
 
-export function FormularioCondicionLote({ lotes, operacionClave }: { lotes: LoteOpcion[]; operacionClave: string }) {
+export function FormularioCondicionLote({ lotes, operacionClave, loteInicial }: { lotes: LoteOpcion[]; operacionClave: string; loteInicial?: LoteOpcion }) {
   const baseId = useId();
+  const [loteId,setLoteId]=useState(loteInicial?.id??'');
   return (
     <form action={cambiarCondicionLote} className="formulario formulario-modal" onInvalid={manejarInvalido} onInput={limpiarInvalido}>
       <input type="hidden" name="operacionClave" value={operacionClave} />
@@ -241,8 +261,8 @@ export function FormularioCondicionLote({ lotes, operacionClave }: { lotes: Lote
         </header>
         <div className="form-grid form-grid-una">
           <div className="campo">
-            <div className="campo-etiqueta"><label htmlFor={`${baseId}-lote`}>Lote</label><span>Obligatorio</span></div>
-            <SelectorInventario tipo="lotes" iniciales={lotes} id={`${baseId}-lote`} name="loteId" />
+            <div className="campo-etiqueta"><span>Lote</span><span>Obligatorio</span></div>
+            {loteInicial ? <><input type="hidden" name="loteId" value={loteInicial.id}/><div className="selector-ficha selector-fija" role="group" aria-label="Lote seleccionado"><FichaInventario opcion={loteInicial} lote/></div></> : <SelectorInventario tipo="lotes" visual iniciales={lotes} id={`${baseId}-lote`} name="loteId" value={loteId} onChange={setLoteId} />}
           </div>
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-accion`}>Acción</label><span>Obligatorio</span></div>
@@ -256,7 +276,7 @@ export function FormularioCondicionLote({ lotes, operacionClave }: { lotes: Lote
         </div>
       </section>
       <div className="modal-acciones">
-        <BotonEnviar confirmacion={{ titulo: 'Confirmar cambio de condición', mensaje: 'Se registrará la liberación o bloqueo del lote con el motivo indicado y quedará asociado al usuario autenticado.', confirmar: 'Sí, guardar condición' }}>
+        <BotonEnviar disabled={!loteId} confirmacion={{ titulo: 'Confirmar cambio de condición', mensaje: 'Se registrará la liberación o bloqueo del lote con el motivo indicado y quedará asociado al usuario autenticado.', confirmar: 'Sí, guardar condición' }}>
           Guardar condición
         </BotonEnviar>
       </div>
@@ -266,8 +286,28 @@ export function FormularioCondicionLote({ lotes, operacionClave }: { lotes: Lote
 
 export function FormularioTraslado({ lotes, operacionClave }: { lotes: LoteOpcion[]; operacionClave: string }) {
   const baseId = useId();
+  const [referencia,setReferencia]=useState('');
+  const [generando,setGenerando]=useState(false);
+  const [errorReferencia,setErrorReferencia]=useState('');
+  const [loteId,setLoteId]=useState('');
+  const [loteElegido,setLoteElegido]=useState<OpcionInventario>();
+  const [cantidad,setCantidad]=useState('');
+  async function generarReferencia(){
+    setGenerando(true);setErrorReferencia('');
+    try{
+      const r=await fetch('/api/codigos/traslado',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+      if(!r.ok)throw new Error('No se pudo sugerir la referencia.');
+      const dato=await r.json() as {referencia:string};
+      setReferencia(dato.referencia);
+    }catch(e){setErrorReferencia(e instanceof Error?e.message:'No se pudo sugerir la referencia.');}
+    finally{setGenerando(false);}
+  }
   const [origen, setOrigen] = useState('PRODUCCION_ALMACENAMIENTO');
   const [destino, setDestino] = useState('VENTA_DESPACHO');
+  const saldoOrigen=loteElegido?.existencias?.find(e=>e.codigo===origen);
+  const saldoDestino=loteElegido?.existencias?.find(e=>e.codigo===destino);
+  const saldoLibre=Math.max(0,(saldoOrigen?.cantidad_fisica??0)-(saldoOrigen?.cantidad_comprometida??0));
+  const cantidadNumerica=Number(cantidad);
   const ubicaciones = [
     { codigo: 'PRODUCCION_ALMACENAMIENTO', nombre: 'Producción y Almacenamiento' },
     { codigo: 'VENTA_DESPACHO', nombre: 'Venta y Despacho' },
@@ -283,12 +323,12 @@ export function FormularioTraslado({ lotes, operacionClave }: { lotes: LoteOpcio
         </header>
         <div className="form-grid">
           <div className="campo campo-ancho">
-            <div className="campo-etiqueta"><label htmlFor={`${baseId}-lote`}>Lote a trasladar</label><span>Obligatorio</span></div>
-            <SelectorInventario tipo="lotes" iniciales={lotes} id={`${baseId}-lote`} name="loteId" />
+            <div className="campo-etiqueta"><span>Lote a trasladar</span><span>Obligatorio</span></div>
+            <SelectorInventario tipo="lotes" visual iniciales={lotes} id={`${baseId}-lote`} name="loteId" value={loteId} onChange={(id,opcion)=>{setLoteId(id);setLoteElegido(opcion);}} />
           </div>
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-cantidad`}>Cantidad</label><span>Obligatorio</span></div>
-            <input id={`${baseId}-cantidad`} name="cantidad" type="number" min={1} step={1} inputMode="numeric" required placeholder="1" />
+            <input id={`${baseId}-cantidad`} name="cantidad" type="number" min={1} step={1} inputMode="numeric" required placeholder="1" value={cantidad} onChange={e=>setCantidad(e.target.value)} />
           </div>
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-origen`}>Origen</label><span>Obligatorio</span></div>
@@ -306,6 +346,13 @@ export function FormularioTraslado({ lotes, operacionClave }: { lotes: LoteOpcio
               {ubicaciones.filter((u) => u.codigo !== origen).map((u) => <option key={u.codigo} value={u.codigo}>{u.nombre}</option>)}
             </select>
           </div>
+          {loteElegido&&<div className="campo campo-ancho traslado-saldos">
+            <strong>Existencias del lote seleccionado</strong>
+            <div className="traslado-resumen"><span>Origen físico <b>{saldoOrigen?.cantidad_fisica??0}</b></span><span>Saldo local trasladable <b>{saldoLibre}</b></span><span>Destino físico <b>{saldoDestino?.cantidad_fisica??0}</b></span></div>
+            {cantidadNumerica>0&&cantidadNumerica<=saldoLibre&&<small>Después del traslado: origen {(saldoOrigen?.cantidad_fisica??0)-cantidadNumerica} · destino {(saldoDestino?.cantidad_fisica??0)+cantidadNumerica}.</small>}
+            {cantidadNumerica>saldoLibre&&<small role="status" className="gestion-error">La cantidad supera el saldo local; el servidor rechazará el traslado.</small>}
+            <small>La API verifica además reservas de pedidos, condición y vigencia cuando corresponde. Mover unidades no cambia la condición comercial.</small>
+          </div>}
         </div>
       </section>
 
@@ -317,7 +364,12 @@ export function FormularioTraslado({ lotes, operacionClave }: { lotes: LoteOpcio
         <div className="form-grid">
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-referencia`}>Referencia</label><span>Opcional</span></div>
-            <input id={`${baseId}-referencia`} name="referencia" maxLength={80} placeholder="Ej. TR-001" />
+            <div className="campo-control-compuesto">
+              <input id={`${baseId}-referencia`} name="referencia" maxLength={80} value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Ej. TR-001" />
+              <button type="button" className="boton boton-terciario boton-sugerencia" disabled={generando} onClick={()=>void generarReferencia()}>{generando?"Generando…":"Generar"}</button>
+            </div>
+            {errorReferencia&&<small role="alert">{errorReferencia}</small>}
+            <CampoAyuda id={`${baseId}-referencia-ayuda`}>Opcional. Genera la siguiente referencia corta, escribe una propia o deja el campo vacío. La propuesta no reserva el número; se comprueba al guardar.</CampoAyuda>
           </div>
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-motivo`}>Motivo</label><span>Opcional</span></div>
@@ -327,7 +379,7 @@ export function FormularioTraslado({ lotes, operacionClave }: { lotes: LoteOpcio
       </section>
 
       <div className="modal-acciones">
-        <BotonEnviar confirmacion={{ titulo: 'Registrar traslado', mensaje: 'Se moverá existencia física entre ubicaciones y el movimiento quedará registrado en el historial del lote.', confirmar: 'Sí, registrar traslado' }}>
+        <BotonEnviar disabled={!loteId||generando} confirmacion={{ titulo: 'Registrar traslado', mensaje: 'Se moverá existencia física entre ubicaciones y el movimiento quedará registrado en el historial del lote.', confirmar: 'Sí, registrar traslado' }}>
           Guardar traslado
         </BotonEnviar>
       </div>

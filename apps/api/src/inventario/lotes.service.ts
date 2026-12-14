@@ -33,6 +33,8 @@ type FilaExistencia = {
   cantidad_comprometida: number;
 };
 
+type FichaProducto = { id: string; codigoProducto: string; nombre: string; familia: string; familiaId: string | null; productoComercialId: string | null; presentacion: string; imagenId: string | null; imagenOriginal: string | null };
+
 type FilaReenvio = {
   id: string;
   codigo: string;
@@ -70,7 +72,21 @@ export class LotesService {
     return mapa;
   }
 
-  private respuestaLote(lote: LoteEntity, existencias: FilaExistencia[]) {
+  private async fichasProducto(ids: string[]) {
+    if (!ids.length) return new Map<string, FichaProducto>();
+    const filas = await this.db.query<FichaProducto[]>(
+      `SELECT p.id, p.codigo AS "codigoProducto", COALESCE(pc.nombre,p.nombre) AS nombre,
+              COALESCE(f.nombre,p.familia) AS familia, f.id AS "familiaId", pc.id AS "productoComercialId", p.presentacion,
+              CASE WHEN pc.imagen_id IS NOT NULL OR pc.imagen_original IS NOT NULL THEN pc.imagen_id ELSE f.imagen_id END AS "imagenId",
+              CASE WHEN pc.imagen_id IS NOT NULL OR pc.imagen_original IS NOT NULL THEN pc.imagen_original ELSE f.imagen_original END AS "imagenOriginal"
+       FROM producto p LEFT JOIN producto_comercial pc ON pc.id=p.producto_comercial_id
+       LEFT JOIN familia f ON f.id=pc.familia_id WHERE p.id=ANY($1::uuid[])`,
+      [[...new Set(ids)]],
+    );
+    return new Map(filas.map(f => [f.id, f]));
+  }
+
+  private respuestaLote(lote: LoteEntity, existencias: FilaExistencia[], ficha?: FichaProducto) {
     return {
       id: lote.id,
       codigo: lote.codigo,
@@ -80,25 +96,46 @@ export class LotesService {
       condicion: lote.condicion,
       creadoEn: lote.creadoEn,
       existencias,
+      codigoProducto: ficha?.codigoProducto,
+      nombre: ficha?.nombre,
+      familia: ficha?.familia,
+      familiaId: ficha?.familiaId,
+      productoComercialId: ficha?.productoComercialId,
+      vigente: lote.venceEl >= fechaHoyBolivia(),
+      presentacion: ficha?.presentacion,
+      imagenId: ficha?.imagenId,
+      imagenOriginal: ficha?.imagenOriginal,
     };
   }
 
   async listar(consulta: Record<string, unknown>) {
-    const { page, limit } = paginacion(consulta, ['productoId', 'vigencia', 'page', 'limit', 'q']);
+    const { page, limit } = paginacion(consulta, ['productoId', 'vigencia', 'page', 'limit', 'q', 'condicion', 'familiaId', 'productoComercialId', 'orden']);
     const productoId = consulta.productoId === undefined ? undefined : uuid(consulta.productoId, 'productoId');
     const vigencia = vigenciaFiltro(consulta.vigencia);
     const qb = this.lotes.createQueryBuilder('l');
     const q = consultaTexto(consulta.q, 'q', 100);
-    if (q) qb.leftJoin('producto', 'p', 'p.id=l.producto_id').leftJoin('producto_comercial', 'pc', 'pc.id=p.producto_comercial_id')
-      .andWhere('(l.codigo ILIKE :q OR p.codigo ILIKE :q OR pc.nombre ILIKE :q)', { q: `%${q}%` });
+    if (q) qb.andWhere(`(l.codigo ILIKE :q OR EXISTS (
+      SELECT 1 FROM producto p LEFT JOIN producto_comercial pc ON pc.id=p.producto_comercial_id
+      LEFT JOIN familia f ON f.id=pc.familia_id WHERE p.id=l.producto_id
+      AND (p.codigo ILIKE :q OR p.nombre ILIKE :q OR p.presentacion ILIKE :q OR p.familia ILIKE :q OR pc.nombre ILIKE :q OR f.nombre ILIKE :q)))`, { q: `%${q}%` });
+    const condicion = consulta.condicion;
+    if (condicion !== undefined) {
+      if (condicion !== 'RETENIDO' && condicion !== 'LIBERADO' && condicion !== 'BLOQUEADO') throw new BadRequestException('Condición inválida.');
+      qb.andWhere('l.condicion = :condicion', { condicion });
+    }
+    if (consulta.familiaId !== undefined) qb.andWhere('EXISTS (SELECT 1 FROM producto p JOIN producto_comercial c ON c.id=p.producto_comercial_id WHERE p.id=l.producto_id AND c.familia_id=:familiaId)', {familiaId:uuid(consulta.familiaId,'familiaId')});
+    if (consulta.productoComercialId !== undefined) qb.andWhere('EXISTS (SELECT 1 FROM producto p WHERE p.id=l.producto_id AND p.producto_comercial_id=:comercialId)', {comercialId:uuid(consulta.productoComercialId,'productoComercialId')});
+    if (consulta.orden !== undefined && consulta.orden !== 'fefo') throw new BadRequestException('Orden inválido.');
     if (productoId) qb.andWhere('l.producto_id = :productoId', { productoId });
     if (vigencia === 'vigente') qb.andWhere(`l.vence_el >= ${FECHA_HOY_BOLIVIA_SQL}`);
     if (vigencia === 'vencido') qb.andWhere(`l.vence_el < ${FECHA_HOY_BOLIVIA_SQL}`);
-    const [items, total] = await qb.orderBy('l.creado_en', 'DESC').addOrderBy('l.id', 'DESC')
+    if (consulta.orden === 'fefo') qb.orderBy('l.vence_el','ASC').addOrderBy('l.creado_en','ASC').addOrderBy('l.id','ASC');
+    else qb.orderBy('l.creado_en','DESC').addOrderBy('l.id','DESC');
+    const [items, total] = await qb
       .skip((page - 1) * limit).take(limit).getManyAndCount();
-    const saldos = await this.saldos(items.map((lote) => lote.id));
+    const [saldos, fichas] = await Promise.all([this.saldos(items.map(lote => lote.id)), this.fichasProducto(items.map(lote => lote.productoId))]);
     return {
-      items: items.map((lote) => this.respuestaLote(lote, saldos.get(lote.id) ?? [])),
+      items: items.map((lote) => this.respuestaLote(lote, saldos.get(lote.id) ?? [], fichas.get(lote.productoId))),
       total, page, limit,
     };
   }
@@ -107,8 +144,8 @@ export class LotesService {
     const lote = await this.lotes.findOneBy({ id: uuid(id, 'id') });
     if (!lote) throw new NotFoundException('Lote no encontrado.');
     const producto = await this.productos.findOneBy({ id: lote.productoId });
-    const saldos = await this.saldos([lote.id]);
-    return { ...this.respuestaLote(lote, saldos.get(lote.id) ?? []), producto };
+    const [saldos, fichas] = await Promise.all([this.saldos([lote.id]), this.fichasProducto([lote.productoId])]);
+    return { ...this.respuestaLote(lote, saldos.get(lote.id) ?? [], fichas.get(lote.productoId)), producto };
   }
 
   async crear(entrada: unknown, usuarioId: string) {

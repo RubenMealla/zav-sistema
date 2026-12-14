@@ -1,4 +1,11 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Locator } from "@playwright/test";
+
+export async function elegirCatalogo(editor:Locator, etiqueta:string, nombre:string) {
+  const control=editor.getByRole("button",{name:etiqueta,exact:true});
+  await control.click();
+  await editor.getByRole("group",{name:"Opciones de "+etiqueta,exact:true}).getByRole("button",{name:nombre,exact:true}).click();
+  await expect(control).toContainText(nombre);
+}
 
 export async function guardarCatalogo(page: Page) {
   await page
@@ -36,9 +43,7 @@ export async function crearPresentacionWeb(
     .getByRole("button", { name: "Crear producto", exact: true })
     .click();
   let editor = page.getByRole("region", { name: "Crear catálogo" });
-  await editor
-    .getByRole("combobox", { name: "Familia", exact: true })
-    .selectOption({ label: "Salchichas" });
+  await elegirCatalogo(editor,"Familia","Salchichas");
   await editor.getByLabel("Nombre", { exact: true }).fill(nombre);
   await guardarCatalogo(page);
   await page
@@ -48,19 +53,15 @@ export async function crearPresentacionWeb(
     .getByRole("button", { name: "Crear presentación", exact: true })
     .click();
   editor = page.getByRole("region", { name: "Crear catálogo" });
-  await editor
-    .getByRole("combobox", { name: "Familia", exact: true })
-    .selectOption({ label: "Salchichas" });
-  await editor
-    .getByRole("combobox", { name: "Producto comercial", exact: true })
-    .selectOption({ label: nombre });
+  await elegirCatalogo(editor,"Familia","Salchichas");
+  await elegirCatalogo(editor,"Producto comercial",nombre);
   await editor.getByLabel("Código SKU", { exact: true }).fill(codigo);
   await editor
     .getByLabel("Presentación", { exact: true })
-    .fill("Paquete de prueba");
+    .selectOption("Paquete");
   await editor
     .getByLabel("Tipo de empaque", { exact: true })
-    .fill("Empaque QA");
+    .selectOption("Bolsa");
   await editor.getByLabel("Peso (gramos)", { exact: true }).fill(peso);
   await editor.getByLabel("Precio (Bs)", { exact: true }).fill(precio);
   await editor

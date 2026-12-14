@@ -1,4 +1,5 @@
-export const dynamic = 'force-static';
+import { API_BASE_URL } from '../lib/api-servidor';
+export const dynamic = 'force-dynamic';
 
 const html = `<!doctype html>
 <html lang="es">
@@ -26,6 +27,8 @@ const html = `<!doctype html>
     <a href="/panel">Volver al panel</a>
   </div>
   <div class="zav-aviso">
+    <b>Destino de las solicitudes: __ZAV_API_ORIGEN__</b>
+    Las solicitudes usan la misma API del panel de este entorno. En producción consulta únicamente datos autorizados; usa QA para registros ficticios.<br/><br/>
     <b>Uso rápido</b>
     1) Ejecuta <code>POST /api/v1/auth/login</code> con el ejemplo del rol que quieras probar. 2) Copia el <code>accessToken</code>. 3) Pulsa <b>Authorize</b> y pega solo el token. 4) Abre un endpoint y pulsa <b>Try it out</b>: los cuerpos y parámetros ya quedan precargados con ejemplos editables. 5) Pulsa <b>Execute</b> y revisa <b>Server response</b>.<br/><br/>
     <b>Casos rápidos preparados</b>
@@ -58,7 +61,8 @@ const html = `<!doctype html>
 </html>`;
 
 export async function GET() {
-  return new Response(html, {
+  const origen = new URL(API_BASE_URL).origin.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  return new Response(html.replace('__ZAV_API_ORIGEN__',origen), {
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',

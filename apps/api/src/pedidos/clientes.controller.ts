@@ -16,6 +16,7 @@ export class ClientesController {
   }
 
   @Get()
+  @Roles('ADMINISTRADOR', 'VENDEDOR')
   listar(@Query() consulta: Record<string, unknown>) {
     return this.clientes.listar(consulta);
   }
@@ -36,6 +37,7 @@ export class ClientesController {
   }
 
   @Get(':id')
+  @Roles('ADMINISTRADOR', 'VENDEDOR')
   obtener(@Param('id') id: string) {
     return this.clientes.obtener(id);
   }

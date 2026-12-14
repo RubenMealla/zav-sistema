@@ -1,3 +1,5 @@
+import { leerSesionWeb } from './lib/sesion-servidor';
+import { ActividadSesion } from './componentes/actividad-sesion';
 import { LandingPublica } from './componentes/landing-publica';
 import { API_BASE_URL } from './lib/api-servidor';
 import { imagenPublica,type FamiliaPublica } from './lib/catalogo-publico';
@@ -11,5 +13,6 @@ export default async function Inicio() {
     const datos=await r.json() as {familias:FamiliaPublica[]};
     familias=datos.familias.map(f=>({...f,imagen:imagenPublica(f.imagen),productos:f.productos.map(p=>({...p,imagen:imagenPublica(p.imagen)}))}));
   }catch{error=true;}
-  return <LandingPublica catalogo={familias} errorCatalogo={error}/>;
+  const sesion=Boolean((await leerSesionWeb()).token);
+  return <>{sesion&&<ActividadSesion/>}<LandingPublica catalogo={familias} errorCatalogo={error} sesion={sesion}/></>;
 }

@@ -262,6 +262,23 @@ describe('Salidas directas y custodia: HTTP y PostgreSQL real', () => {
     expect(body.usuarioId).toBe(adminId);
     expect(body.clienteNombre).toBe('Consumidor final');
   });
+  it('desglosa despacho elegible, reservas y condiciones sin exponer stock ajeno al vendedor', async ()=>{
+    const p=await stock(10);
+    await pedido(p.id,2);
+    for (const [condicion,dias,cantidad] of [['RETENIDO',10,3],['BLOQUEADO',10,4],['RETENIDO',-1,5]] as const) {
+      const {rows:[l]}=await db.query(`INSERT INTO lote(codigo,producto_id,elaborado_el,vence_el,condicion)
+        VALUES($1,$2,(CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')::date-10,(CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')::date+$3::int,$4) RETURNING id`,[`QA-DESGLOSE-${randomUUID()}`,p.id,dias,condicion]);
+      await db.query(`INSERT INTO movimiento(operacion_clave,lote_id,tipo,destino_id,cantidad,usuario_id)
+        VALUES($1,$2,'INGRESO',(SELECT id FROM ubicacion WHERE codigo='VENTA_DESPACHO'),$3,$4)`,[randomUUID(),l.id,cantidad,adminId]);
+    }
+    const lista=await get('operaciones/disponibilidad').expect(200);
+    const fila=lista.body.items.find((v:{productoId:string})=>v.productoId===p.id);
+    expect(fila).toMatchObject({cantidadDisponible:8,cantidadComprometida:2,cantidadFisica:22,cantidadLiberadaVigente:10,cantidadRetenida:3,cantidadBloqueada:4,cantidadVencida:5});
+    expect(fila.lotesElegibles.map((l:{id:string})=>l.id)).toEqual(p.lotes);
+    expect(fila.proximoVencimiento).toBe(fila.lotesElegibles[0].venceEl);
+    const propio=await get('operaciones/disponibilidad',vendedor).expect(200);
+    expect(propio.body.items.find((v:{productoId:string})=>v.productoId===p.id)).toBeUndefined();
+  });
   it('FEFO, salida multiproducto, precio exacto y snapshot independiente de cambios posteriores', async () => {
     const a = await stock(10);
     const b = await stock(4);

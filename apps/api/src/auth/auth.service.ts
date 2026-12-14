@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { duracionSesion, huellaCredencial, segundosAhora } from './sesion-politica.js';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
@@ -13,6 +15,7 @@ export class AuthService {
     @InjectRepository(UsuarioEntity)
     private readonly usuarios: Repository<UsuarioEntity>,
     private readonly jwt: JwtService,
+    private readonly config: ConfigService,
   ) {}
 
   async iniciarSesion(entrada: unknown) {
@@ -52,12 +55,22 @@ export class AuthService {
       throw new UnauthorizedException('Credenciales incorrectas.');
     }
 
-    // El rol no viaja en el JWT: cada peticion obtiene los permisos vigentes en BD.
-    const accessToken = await this.jwt.signAsync({ sub: usuario.id });
+    const inicio=segundosAhora();
+    return this.emitir(usuario, inicio, huellaCredencial(usuario.contrasenaHash,this.config.getOrThrow<string>('JWT_SECRET')));
+  }
+
+  renovar(usuario: Omit<UsuarioEntity,'contrasenaHash'>, sesion: {inicio:number;credencial:string}) {
+    return this.emitir(usuario,sesion.inicio,sesion.credencial);
+  }
+
+  private async emitir(usuario: Omit<UsuarioEntity,'contrasenaHash'>, inicio:number, credencial:string) {
+    const expiresIn=duracionSesion(inicio);
+    // El rol no viaja en el JWT; la API consulta permisos vigentes en cada petición.
+    const accessToken = await this.jwt.signAsync({ sub: usuario.id, inicio, credencial }, {expiresIn});
     return {
       accessToken,
       tokenType: 'Bearer',
-      expiresIn: 900,
+      expiresIn,
       usuario: {
         id: usuario.id,
         identificador: usuario.identificador,

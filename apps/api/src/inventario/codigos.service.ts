@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { fechaHoyBolivia, fechaIso, nombreTexto, objeto, uuid } from './validacion.js';
+import { fechaHoyBolivia, fechaIso, nombreTexto, objeto, uuid, codigo } from './validacion.js';
 
 const PREFIJOS: Record<string, string> = {
   MORTADELAS: 'MTD', CHORIZOS: 'CHO', SALCHICHAS: 'SAL', MORCILLAS: 'MRC',
@@ -36,7 +36,13 @@ export class CodigosService {
   }
 
   async producto(entrada: Record<string, unknown>) {
-    const q = objeto(entrada, ['familiaId', 'familia']);
+    const q = objeto(entrada, ['familiaId', 'familia', 'codigo']);
+    if (q.codigo !== undefined) {
+      if(q.familiaId !== undefined || q.familia !== undefined) throw new BadRequestException('Consulta solo un código.');
+      const sku=codigo(q.codigo,'codigo',40);
+      const [fila]=await this.db.query<{usado:boolean}[]>('SELECT EXISTS(SELECT 1 FROM producto WHERE upper(codigo)=upper($1)) AS usado',[sku]);
+      return {codigo:sku,disponible:!fila.usado};
+    }
     if ((q.familiaId === undefined) === (q.familia === undefined))
       throw new BadRequestException('Selecciona una familia.');
     let nombre: string;
@@ -50,15 +56,33 @@ export class CodigosService {
     return { codigo: await this.siguiente('producto', prefijo, 3, 40), prefijo, convencion: 'interna' };
   }
 
+  async traslado(entrada: Record<string, unknown>) {
+    objeto(entrada, []);
+    const [fila] = await this.db.query<{ siguiente: string }[]>(
+      `SELECT (COALESCE(MAX(substring(upper(btrim(referencia)) FROM 4)::numeric),0)+1)::text AS siguiente
+       FROM movimiento WHERE tipo='TRASLADO' AND upper(btrim(referencia)) ~ '^TR-[0-9]+$'`,
+    );
+    const referencia = 'TR-' + fila.siguiente.padStart(3,'0');
+    if (referencia.length > 80) throw new ConflictException('La serie alcanzó su longitud máxima. Introduce una referencia propia.');
+    return { referencia };
+  }
+
   async lote(entrada: Record<string, unknown>) {
-    const q = objeto(entrada, ['productoId', 'elaboradoEl']);
+    const q = objeto(entrada, ['productoId', 'elaboradoEl', 'codigo']);
+    if (q.codigo !== undefined) {
+      if (q.productoId !== undefined || q.elaboradoEl !== undefined) throw new BadRequestException('Consulta solo un código o una sugerencia.');
+      const clave = codigo(q.codigo, 'codigo', 60);
+      const [fila] = await this.db.query<{usado:boolean}[]>('SELECT EXISTS(SELECT 1 FROM lote WHERE upper(codigo)=upper($1)) AS usado',[clave]);
+      return { codigo: clave, disponible: !fila.usado };
+    }
     const id = uuid(q.productoId, 'productoId');
     const fecha = fechaIso(q.elaboradoEl, 'elaboradoEl');
     if (fecha > fechaHoyBolivia()) throw new BadRequestException('La elaboración no puede ser futura.');
     const [producto] = await this.db.query<{ codigo: string; activo: boolean }[]>('SELECT codigo, activo FROM producto WHERE id=$1', [id]);
     if (!producto) throw new NotFoundException('La presentación no existe.');
     if (!producto.activo) throw new ConflictException('La presentación está inactiva.');
-    const base = `TJ-ZAV-${producto.codigo.toUpperCase()}-${fecha.replaceAll('-', '')}`;
+    const sku = producto.codigo.toUpperCase().replace(/^(?:TJ-)?(?:ZAV-)+/, '');
+    const base = `TJ-ZAV-${sku}-${fecha.replaceAll('-', '')}`;
     return { codigo: await this.siguiente('lote', base, 2, 60), convencion: 'interna-editable' };
   }
 }

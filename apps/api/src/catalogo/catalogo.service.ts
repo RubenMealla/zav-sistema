@@ -17,6 +17,7 @@ import {
   uuid,
 } from '../inventario/validacion.js';
 import { bloquearProductos } from '../inventario/bloqueos.js';
+import { insertarEnOrden } from './orden-catalogo.js';
 import {
   booleano,
   conflictoCatalogo,
@@ -67,6 +68,24 @@ export class CatalogoService {
       'INSERT INTO catalogo_auditoria(entidad,entidad_id,usuario_id,anterior,posterior) VALUES ($1,$2,$3,$4,$5)',
       [entidad, id, actor, anterior, posterior],
     );
+  }
+
+  private async hermanosOrden(m: EntityManager, grupo: Grupo, familia: unknown, excluir: string | null): Promise<Fila[]> {
+    return (await m.query(
+      `SELECT * FROM ${TABLAS[grupo]} WHERE ($1::uuid IS NULL OR id<>$1::uuid)${grupo === 'productos' ? ' AND familia_id=$2::uuid' : ''} ORDER BY orden,nombre,id FOR UPDATE`,
+      grupo === 'productos' ? [excluir, familia] : [excluir],
+    )) as Fila[];
+  }
+
+  private async aplicarOrden(m: EntityManager, grupo: Grupo, filas: (Fila | null)[], actor: string) {
+    for (const [indice, fila] of filas.entries()) {
+      if (!fila || Number(fila.orden) === indice + 1) continue;
+      const [posterior] = (await m.query(
+        `WITH actualizado AS (UPDATE ${TABLAS[grupo]} SET orden=$1,actualizado_en=now() WHERE id=$2 RETURNING *) SELECT * FROM actualizado`,
+        [indice + 1, fila.id],
+      )) as Fila[];
+      await this.auditar(m, TABLAS[grupo], posterior.id as string, actor, fila, posterior);
+    }
   }
 
   async listar(grupo: Grupo, consulta: Record<string, unknown>) {
@@ -207,6 +226,20 @@ export class CatalogoService {
           )) as Fila[];
           if (!familias.length)
             throw new ConflictException('Selecciona una familia activa.');
+        }
+        // El bloqueo de jerarquía ya adquirido serializa los movimientos de orden.
+        const familiaDestino = valores.familia_id ?? anterior?.familia_id;
+        const cambiaFamilia = grupo === 'productos' && !!anterior && familiaDestino !== anterior.familia_id;
+        if (!id || valores.orden !== undefined || cambiaFamilia) {
+          const hermanos = await this.hermanosOrden(m, grupo, familiaDestino, id);
+          if (hermanos.length >= 100000) throw new ConflictException('El grupo alcanzó el máximo de posiciones.');
+          const posicion = valores.orden === undefined ? hermanos.length + 1 : Number(valores.orden);
+          const filas = insertarEnOrden<Fila | null>(hermanos, null, posicion);
+          valores.orden = filas.indexOf(null) + 1;
+          await this.aplicarOrden(m, grupo, filas, actor);
+          if (cambiaFamilia) {
+            await this.aplicarOrden(m, grupo, await this.hermanosOrden(m, grupo, anterior.familia_id, id), actor);
+          }
         }
         const columnas = Object.keys(valores),
           params = Object.values(valores);
@@ -381,6 +414,10 @@ export class CatalogoService {
             valores.nombre = c.nombre;
             valores.familia = c.familia;
           }
+        }
+        if ((!id || valores.precio_bob !== undefined || (valores.validacion_comercial === 'VALIDADO' && anterior?.validacion_comercial !== 'VALIDADO')) &&
+            (valores.validacion_comercial ?? anterior?.validacion_comercial) === 'VALIDADO' && Number(valores.precio_bob ?? anterior?.precio_bob) <= 0) {
+          throw new BadRequestException('Una presentación confirmada requiere un precio mayor que cero.');
         }
         const columnas = Object.keys(valores),
           params = Object.values(valores);

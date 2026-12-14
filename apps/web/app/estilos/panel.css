@@ -446,3 +446,13 @@
   letter-spacing: 0;
   white-space: nowrap;
 }
+
+
+/* Los historiales ocupan el ancho del panel, no el ancho de un select antiguo. */
+.barra-filtros.barra-historial{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:12px}
+.filtro-historial{display:block;width:100%;min-width:0}
+.barra-historial .selector-fichas{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-height:18rem}
+.card-cabecera-vertical .filtro-historial{width:100%}
+
+.condicion-fila>div:first-child strong{font-family:inherit;font-weight:650;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.condicion-fila>div:first-child span{font-size:12px;line-height:1.35;overflow-wrap:anywhere}

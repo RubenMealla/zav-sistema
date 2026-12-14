@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   codigo,
+  consultaTexto,
   enteroPositivo,
   fechaHoyBolivia,
   FECHA_HOY_BOLIVIA_SQL,
@@ -35,6 +36,12 @@ describe('Validacion del inventario', () => {
     expect(precio('12.50')).toBe('12.50');
     expect(() => precio('-1')).toThrow(BadRequestException);
     expect(() => precio('4.123')).toThrow(BadRequestException);
+  });
+
+  it('interpreta búsquedas vacías como ausencia de filtro sin aceptar tipos inválidos', () => {
+    for (const valor of [undefined, '', '   ']) expect(consultaTexto(valor, 'q', 100)).toBeUndefined();
+    expect(consultaTexto('  mortadela  ', 'q', 100)).toBe('mortadela');
+    for (const valor of [null, ['a'], 12, 'x'.repeat(101)]) expect(() => consultaTexto(valor, 'q', 100)).toThrow(BadRequestException);
   });
 
   it('rechaza campos inesperados y filtros de pagina incorrectos', () => {

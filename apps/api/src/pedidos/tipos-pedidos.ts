@@ -53,4 +53,12 @@ export type FilaDisponibilidad = {
   fisico: number;
   comprometido: number;
   disponible: number;
+  familia_id?: string;
+  producto_comercial_id?: string;
+  fisico_total?: number;
+  retenido?: number;
+  bloqueado?: number;
+  vencido?: number;
+  proximo_vencimiento?: string | null;
+  lotes_elegibles?: {id:string;codigo:string;venceEl:string;cantidad:number}[];
 };

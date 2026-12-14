@@ -1,12 +1,14 @@
+import { PersonasPanel } from './personas-panel';
 import { CatalogoPanel } from './catalogo-panel';
 import { OperacionesPanel } from './operaciones-panel';
 import { MarcoPanel, vistas, type Vista } from './marco-panel';
 import { limiteSeguro, paginaSegura } from './lib/paginacion-panel';
 import { mensajes, mensajesOk } from './lib/mensajes-panel';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
+import { leerSesionWeb } from '../lib/sesion-servidor';
 import { redirect } from 'next/navigation';
-import { randomUUID } from 'node:crypto';
+import { AvisoOperacion } from './aviso-operacion';
+import { randomUUID } from "node:crypto";
 import { Icono } from '../componentes/icono';
 import { MapaUbicacion } from '../componentes/mapa-ubicacion';
 import { Modal, Notificacion } from '../componentes/interacciones';
@@ -18,7 +20,7 @@ import {
 import {
   configurarGeorreferenciaDespacho,
 } from './acciones';
-import { SelectorInventario } from '../componentes/selector-inventario';
+import { SelectorInventario, type OpcionInventario } from '../componentes/selector-inventario';
 import { Paginacion } from '../componentes/paginacion';
 
 import { API_BASE_URL as API } from '../lib/api-servidor';
@@ -34,7 +36,7 @@ type Producto = {
 };
 
 type Saldo = { codigo: string; cantidad_fisica: number; cantidad_comprometida: number };
-type Lote = { id: string; codigo: string; productoId: string; condicion: string; venceEl: string; existencias: Saldo[] };
+type Lote = OpcionInventario & { productoId: string; condicion: string; venceEl: string; existencias: Saldo[] };
 type Movimiento = {
   id: string;
   tipo: string;
@@ -101,6 +103,7 @@ export default async function Panel({
     vista?: string;
     error?: string;
     mensaje?: string;
+    aviso?: string;
     codigo?: string;
     detalle?: string;
     historialLoteId?: string;
@@ -122,11 +125,11 @@ export default async function Panel({
     pedidoHasta?: string;
   }>;
 }) {
-  const token = (await cookies()).get('zav_acceso')?.value;
+  const token = (await leerSesionWeb()).token;
   if (!token) redirect('/acceso?error=sesion&codigo=401');
 
   const parametros = await searchParams;
-  const vista: Vista = parametros.vista && parametros.vista in vistas ? parametros.vista as Vista : 'resumen';
+  const vista: Vista = parametros.vista && Object.hasOwn(vistas,parametros.vista) ? parametros.vista as Vista : 'resumen';
   const productoPagina = paginaSegura(parametros.productoPagina);
   const lotePagina = paginaSegura(parametros.lotePagina);
   const condicionPagina = paginaSegura(parametros.condicionPagina);
@@ -242,6 +245,7 @@ export default async function Panel({
   }
   if (perfil.datos.rol !== 'ADMINISTRADOR') redirect('/acceso?error=permisos&codigo=403');
 
+  if(vista==='clientes'||vista==='usuarios') return <MarcoPanel vista={vista} perfil={perfil.datos}><div className="vista-contenido"><PersonasPanel key={vista} modo={vista} actor={perfil.datos.identificador}/></div></MarcoPanel>;
   if(vista==='catalogo'||vista==='productos') return <MarcoPanel vista="catalogo" perfil={perfil.datos}><div className="vista-contenido vista-catalogo"><CatalogoPanel/></div></MarcoPanel>;
   if(vista==='venta-directa'||vista==='custodia') return <MarcoPanel vista={vista} perfil={perfil.datos}><div className={`vista-contenido vista-${vista}`}><OperacionesPanel key={vista} modo={vista} usuario={perfil.datos.identificador}/></div></MarcoPanel>;
 
@@ -275,8 +279,7 @@ export default async function Panel({
 
   return (
     <MarcoPanel vista={vista} perfil={perfil.datos}>
-        {parametros.mensaje && <Notificacion key={`${parametros.mensaje ?? parametros.error}-${randomUUID()}`} tipo="exito" mensaje={mensajesOk[parametros.mensaje] ?? 'Operación registrada correctamente.'} />}
-        {parametros.error && <Notificacion key={`${parametros.mensaje ?? parametros.error}-${randomUUID()}`} tipo="error" codigo={parametros.codigo} mensaje={mensajes[parametros.error] ?? 'No se pudo completar la operación.'} detalle={parametros.detalle} />}
+        {(parametros.mensaje || parametros.error) && <AvisoOperacion key={parametros.aviso ?? `${parametros.mensaje}-${parametros.error}-${parametros.codigo}`} tipo={parametros.error ? 'error' : 'exito'} codigo={parametros.codigo} mensaje={parametros.error ? (mensajes[parametros.error] ?? 'No se pudo completar la operación.') : (mensajesOk[parametros.mensaje ?? ''] ?? 'Operación registrada correctamente.')} detalle={parametros.detalle} />}
         {falloCarga && !parametros.error && <Notificacion key={`carga-${falloCarga.recurso}-${falloCarga.estado}`} tipo="error" codigo={falloCarga.estado} mensaje={`No se pudo cargar ${falloCarga.recurso}. La pantalla puede mostrar información incompleta.`} detalle={fallosCarga.length > 1 ? `También fallaron: ${fallosCarga.slice(1).map((item) => `${item.recurso} (HTTP ${item.estado})`).join(', ')}.` : undefined} />}
 
         <div className={`vista-contenido vista-${vista}`}>
@@ -441,7 +444,7 @@ export default async function Panel({
               <section className="card card-modulo">
                 <div className="card-cabecera">
                   <div><span className="eyebrow">CONDICIÓN COMERCIAL</span><h2>Decisiones sobre lotes</h2><p>Liberar o bloquear no cambia la existencia física.</p></div>
-                  <Modal boton="Gestionar condición" titulo="Cambiar condición del lote" descripcion="La decisión quedará registrada con usuario, fecha y motivo.">
+                  <Modal boton="Gestionar condición" titulo="Cambiar condición del lote" descripcion="La decisión quedará registrada con usuario, fecha y motivo." amplio>
                     <FormularioCondicionLote lotes={itemsLotes} operacionClave={randomUUID()} />
                   </Modal>
                 </div>
@@ -449,9 +452,12 @@ export default async function Panel({
                 <div className="condiciones-lista">
                   {itemsLotes.length === 0 ? <div className="estado-vacio"><p>No hay lotes registrados.</p></div> : itemsLotes.map((lote) => (
                     <div className="condicion-fila" key={lote.id}>
-                      <div><strong>{lote.codigo}</strong><span>Vence {lote.venceEl}</span></div>
+                      <div><strong>{lote.nombre ?? lote.codigo}</strong><span>{[lote.familia, lote.presentacion].filter(Boolean).join(" · ")}</span><span>{lote.codigo} · Vence {lote.venceEl}</span></div>
                       <div className="condicion-fila-acciones">
                         <span className={condicionClase(lote.condicion)}>{lote.condicion}</span>
+                        <Modal boton="Gestionar este lote" titulo="Cambiar condición del lote" descripcion="La decisión quedará registrada con usuario, fecha y motivo." variante="secundaria">
+                          <FormularioCondicionLote lotes={[lote]} loteInicial={lote} operacionClave={randomUUID()} />
+                        </Modal>
                         <Modal boton="Detalles" titulo="Detalle de condición" etiqueta="LOTE" variante="terciaria" icono="historial">
                           <dl className="detalle-grid">
                             <div><dt>Lote</dt><dd><span className="codigo">{lote.codigo}</span></dd></div>
@@ -470,10 +476,9 @@ export default async function Panel({
               <section className="card card-modulo">
                 <div className="card-cabecera card-cabecera-vertical">
                   <div><span className="eyebrow">AUDITORÍA</span><h2>Historial de condición</h2></div>
-                  <form method="get" className="filtro-inline">
+                  <form method="get" className="filtro-historial">
                     <input type="hidden" name="vista" value="condiciones" />
-                    <SelectorInventario key={parametros.historialCondicionLoteId ?? 'sin-lote'} tipo="lotes" iniciales={opcionesHistorial} id="historialCondicionLoteId" name="historialCondicionLoteId" value={parametros.historialCondicionLoteId} etiqueta="Ver historial de condición" />
-                    <button type="submit" className="boton boton-secundario">Consultar</button>
+                    <SelectorInventario key={parametros.historialCondicionLoteId ?? 'sin-lote'} tipo="lotes" modo="desplegable" consultar iniciales={opcionesHistorial} id="historialCondicionLoteId" name="historialCondicionLoteId" value={parametros.historialCondicionLoteId} etiqueta="Ver historial de condición" />
                   </form>
                 </div>
 
@@ -631,10 +636,9 @@ export default async function Panel({
 
               <div className="barra-filtros barra-historial">
                 <div className="historial-etiqueta"><Icono nombre="historial" tamano={19} /><span>Historial por lote</span></div>
-                <form method="get" className="filtro-inline">
+                <form method="get" className="filtro-historial">
                   <input type="hidden" name="vista" value="movimientos" />
-                  <SelectorInventario key={parametros.historialLoteId ?? 'sin-lote'} tipo="lotes" iniciales={opcionesHistorial} id="historialLoteId" name="historialLoteId" value={parametros.historialLoteId} etiqueta="Ver historial del lote" />
-                  <button type="submit" className="boton boton-secundario">Consultar</button>
+                  <SelectorInventario key={parametros.historialLoteId ?? 'sin-lote'} tipo="lotes" modo="tabla" consultar iniciales={opcionesHistorial} id="historialLoteId" name="historialLoteId" value={parametros.historialLoteId} etiqueta="Ver historial del lote" />
                 </form>
               </div>
 

@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { leerSesionWeb } from '../../../lib/sesion-servidor';
 
 import { API_BASE_URL as API } from '../../../lib/api-servidor';
 const VIEWBOX_TARIJA = '-65.333333,-20.833333,-62.250000,-22.833333';
@@ -80,7 +80,7 @@ async function consultaPhoton(q:string):Promise<EstadoProveedor>{
 }
 
 export async function GET(solicitud: Request) {
-  const token=(await cookies()).get('zav_acceso')?.value;
+  const token=(await leerSesionWeb()).token;
   if(!token)return Response.json({message:'Sesión requerida.'},{status:401});
   const q=new URL(solicitud.url).searchParams.get('q')?.trim()??'';
   if(q.length<1||q.length>200)return Response.json({message:'La búsqueda debe contener entre 1 y 200 caracteres.'},{status:400});

@@ -237,6 +237,16 @@ describe('Permisos y transacciones de inventario E3 (e2e)', () => {
       .expect(201);
 
     expect(repetido.body.movimiento.id).toBe(creado.body.movimiento.id);
+    const duplicado = randomUUID();
+    await request(app.getHttpServer()).post('/api/v1/movimientos/traslado')
+      .set('Authorization', `Bearer ${tokenAdmin}`).send({...cuerpo, operacionClave:duplicado, referencia:' qa-traslado-001 ', cantidad:1}).expect(409);
+    expect((await db.query('SELECT count(*)::int AS total FROM movimiento WHERE operacion_clave=$1',[duplicado])).rows[0].total).toBe(0);
+    const ficha = (await db.query('SELECT l.codigo,p.nombre FROM lote l JOIN producto p ON p.id=l.producto_id WHERE l.id=$1',[loteId])).rows[0];
+    for (const q of [ficha.codigo, ficha.nombre]) {
+      const busqueda = await request(app.getHttpServer()).get('/api/v1/lotes').query({q,condicion:'RETENIDO',limit:100}).set('Authorization', `Bearer ${tokenAdmin}`).expect(200);
+      expect(busqueda.body.items.find((l:{id:string})=>l.id===loteId)).toMatchObject({id:loteId,nombre:expect.any(String),familia:expect.any(String),presentacion:expect.any(String),codigoProducto:expect.any(String),condicion:'RETENIDO'});
+    }
+    await request(app.getHttpServer()).get('/api/v1/lotes').query({condicion:'INVALIDA'}).set('Authorization', `Bearer ${tokenAdmin}`).expect(400);
   });
 
   it('rechaza saldo insuficiente sin crear movimiento', async () => {

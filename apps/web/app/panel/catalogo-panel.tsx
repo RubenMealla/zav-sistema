@@ -12,7 +12,6 @@ import {
   manejarInvalido,
   limpiarInvalido,
   PATRON_NOMBRE,
-  PATRON_TEXTO_REQUERIDO,
 } from "../componentes/validacion-formularios";
 import { gestion, mensajeError, todasLasPaginas, useSesionGestion } from "./lib/gestion-cliente";
 
@@ -53,6 +52,8 @@ export function CatalogoPanel() {
   const [total, setTotal] = useState(0);
   const [activo, setActivo] = useState("todos");
   const [edicion, setEdicion] = useState<Item | null | undefined>();
+  const [detalle, setDetalle] = useState<Item>();
+  const [estadoObjetivo, setEstadoObjetivo] = useState<Item>();
   const [familiaFiltro, setFamiliaFiltro] = useState("");
   const [publicado, setPublicado] = useState("");
   const [error, setError] = useState("");
@@ -61,6 +62,20 @@ export function CatalogoPanel() {
   const [cargando, setCargando] = useState(true);
   const revision = useRef(0);
   const [referencias, setReferencias] = useState(0);
+  const [referenciasListas, setReferenciasListas] = useState(false);
+  async function cambiarEstado(item: Item) {
+    setError(""); setMensaje("");
+    try {
+      await gestion(`catalogo/${grupo}/${item.id}`, "PATCH", { activo: !item.activo });
+      setEstadoObjetivo(undefined);
+      setMensaje(item.activo ? "Registro desactivado." : "Registro activado.");
+      setReferencias(n => n + 1);
+      void cargar();
+    } catch (e) {
+      setError(mensajeError(e)); setAvisoId(id => id + 1);
+      throw e;
+    }
+  }
   function abrirEditor(item: Item | null) {
     setMensaje("");
     setError("");
@@ -76,10 +91,11 @@ export function CatalogoPanel() {
         if (vigente) {
           setFamilias(f);
           setProductos(p);
+          setReferenciasListas(true);
         }
       })
       .catch((e) => {
-        if (vigente) { setError(mensajeError(e)); setAvisoId(id => id + 1); }
+        if (vigente) { setReferenciasListas(false); setError(mensajeError(e)); setAvisoId(id => id + 1); }
       });
     return () => {
       vigente = false;
@@ -133,7 +149,7 @@ export function CatalogoPanel() {
       revision.current += 1;
     };
   }, [cargar]);
-  useActualizacionVisible(async () => { await cargar(true); setReferencias(r => r + 1); }, cargando || edicion !== undefined);
+  useActualizacionVisible(async () => { await cargar(true); setReferencias(r => r + 1); }, cargando || edicion !== undefined || detalle !== undefined || estadoObjetivo !== undefined);
   return (
     <section className="gestion-modulo">
       <nav className="gestion-tabs" aria-label="Catálogo">
@@ -216,7 +232,7 @@ export function CatalogoPanel() {
         )}
         <button
           className="boton boton-primario"
-          disabled={cargando}
+          disabled={cargando || !referenciasListas}
           onClick={() => abrirEditor(null)}
         >
           Crear{" "}
@@ -250,6 +266,33 @@ export function CatalogoPanel() {
           />
         </Ventana>
       )}
+      {detalle && <Ventana titulo="Detalles del catálogo" etiqueta="CATÁLOGO" cerrar={() => setDetalle(undefined)}>
+        <div className="catalogo-celda"><Miniatura familia={grupo === "familias"} item={grupo === "presentaciones" ? productos.find(p => p.id === detalle.productoComercialId) : detalle}/><strong>{detalle.nombreComercial ?? detalle.nombre}</strong></div>
+        <dl className="detalle-grid">
+          <div><dt>Estado</dt><dd>{detalle.activo ? "Activo" : "Inactivo"}</dd></div>
+          {grupo !== "familias" && <div><dt>Familia</dt><dd>{familias.find(f => f.id === (detalle.familiaId ?? productos.find(p => p.id === detalle.productoComercialId)?.familiaId))?.nombre ?? "—"}</dd></div>}
+          {grupo === "presentaciones" ? <>
+            <div><dt>Código SKU</dt><dd>{detalle.codigo}</dd></div>
+            <div><dt>Presentación</dt><dd>{detalle.presentacion}</dd></div>
+            <div><dt>Empaque</dt><dd>{detalle.tipoEmpaque}</dd></div>
+            <div><dt>Peso</dt><dd>{detalle.pesoGramos} g</dd></div>
+            <div><dt>Precio</dt><dd>Bs {detalle.precioBob}</dd></div>
+            <div><dt>Validación comercial</dt><dd>{detalle.validacionComercial === "VALIDADO" ? "Datos confirmados" : "Pendiente de confirmación"}</dd></div>
+          </> : <>
+            <div><dt>Orden</dt><dd>{detalle.orden}</dd></div>
+            <div><dt>Publicación</dt><dd>{detalle.publicado ? "Visible en web" : "Oculto"}</dd></div>
+            <div className="detalle-ancho"><dt>Descripción</dt><dd>{detalle.descripcion || "—"}</dd></div>
+            {grupo === "productos" && <div className="detalle-ancho"><dt>Características</dt><dd>{detalle.caracteristicas || "—"}</dd></div>}
+          </>}
+        </dl>
+      </Ventana>}
+      {estadoObjetivo && <Ventana titulo={estadoObjetivo.activo ? "Desactivar registro" : "Activar registro"} etiqueta="CATÁLOGO" cerrar={() => setEstadoObjetivo(undefined)}>
+        <form action={async () => { try { await cambiarEstado(estadoObjetivo); } catch { /* El error se muestra sin cerrar la ventana. */ } }}>
+          <p>{estadoObjetivo.activo ? "Desactivar" : "Activar"} <strong>{estadoObjetivo.nombreComercial ?? estadoObjetivo.nombre}</strong>{estadoObjetivo.codigo ? ` · ${estadoObjetivo.codigo}` : ""}. Se conservarán el historial y la configuración de publicación.</p>
+          {error && <p role="alert">{error}</p>}
+          <div className="modal-acciones"><button type="button" className="boton boton-terciario" onClick={() => setEstadoObjetivo(undefined)}>Cancelar</button><BotonEnviar>{estadoObjetivo.activo ? "Confirmar desactivación" : "Confirmar activación"}</BotonEnviar></div>
+        </form>
+      </Ventana>}
       <div className="gestion-tabla" aria-busy={cargando}>
         <table>
           <thead>
@@ -342,6 +385,8 @@ export function CatalogoPanel() {
                     )}
                   </td>
                   <td>
+                    <button type="button" className="boton boton-terciario" disabled={cargando} onClick={() => setDetalle(i)}>Detalles</button>
+                    <button type="button" className="boton boton-terciario" disabled={cargando} onClick={() => { setError(""); setEstadoObjetivo(i); }}>{i.activo ? "Desactivar" : "Activar"}</button>
                     <button
                       className="boton boton-secundario"
                       disabled={cargando}
@@ -398,7 +443,7 @@ function Miniatura({ item, familia }: { item?: Item; familia?: boolean }) {
     : item?.imagenOriginal;
   return (
     <span className="catalogo-miniatura">
-      {familia && !item?.imagenId ? (
+      {familia && !src ? (
         <FamiliaIcono nombre={item?.nombre ?? ""} />
       ) : src ? (
         <Image
@@ -416,6 +461,25 @@ function Miniatura({ item, familia }: { item?: Item; familia?: boolean }) {
   );
 }
 
+function SelectorCatalogo({etiqueta,opciones,valor,cambiar,familia=false,deshabilitado=false}: {etiqueta:string;opciones:Item[];valor:string;cambiar:(id:string)=>void;familia?:boolean;deshabilitado?:boolean}) {
+  const [abierto,setAbierto]=useState(false);
+  const [q,setQ]=useState("");
+  const elegido=opciones.find(p=>p.id===valor);
+  return <div className="campo selector-catalogo">
+    <span className="selector-catalogo-etiqueta">{etiqueta}</span>
+    <button type="button" className="selector-ficha selector-catalogo-actual" aria-label={etiqueta} aria-expanded={abierto&&!deshabilitado} disabled={deshabilitado} onClick={()=>setAbierto(a=>!a)}>
+      {elegido?<><Miniatura item={elegido} familia={familia}/><span>{elegido.nombre}{!elegido.activo?" (inactivo)":""}</span></>:<span>{deshabilitado?"Selecciona una familia primero":"Seleccionar "+etiqueta.toLowerCase()}</span>}
+      <span aria-hidden="true">▾</span>
+    </button>
+    {abierto&&!deshabilitado&&<div className="selector-catalogo-opciones" role="group" aria-label={"Opciones de "+etiqueta}>
+      <input aria-label={"Buscar "+etiqueta.toLowerCase()} type="search" onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}} value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar por nombre"/>
+      <div className="selector-fichas">{opciones.filter(p=>p.nombre.toLocaleLowerCase("es").includes(q.trim().toLocaleLowerCase("es"))).map(p=>
+        <button type="button" key={p.id} aria-label={p.nombre} aria-pressed={p.id===valor} className="selector-ficha" disabled={!p.activo&&p.id!==valor} onClick={()=>{cambiar(p.id);setAbierto(false);setQ("");}}><Miniatura item={p} familia={familia}/><span>{p.nombre}{!p.activo?" (inactivo)":""}</span></button>)}
+      </div>
+    </div>}
+  </div>;
+}
+
 function Editor({
   grupo,
   item,
@@ -431,14 +495,24 @@ function Editor({
   cerrar: () => void;
   guardado: () => void;
 }) {
-  const [familiaId, setFamiliaId] = useState(item?.familiaId ?? "");
+  const [familiaId, setFamiliaId] = useState(item?.familiaId ?? productos.find(p=>p.id===item?.productoComercialId)?.familiaId ?? "");
   const [productoId, setProductoId] = useState(item?.productoComercialId ?? "");
   const [imagenId, setImagenId] = useState(item?.imagenId ?? null);
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState("");
   const [avisoId, setAvisoId] = useState(0);
+  const [estadoPrecio, setEstadoPrecio] = useState(item?.validacionComercial ?? 'PROVISIONAL');
+  const [ordenElegido, setOrdenElegido] = useState<number | null>(null);
+  const grupoOrden = grupo === 'familias' ? familias : productos.filter(p => p.familiaId === familiaId);
+  const ordenes = grupoOrden.filter(p => p.id !== item?.id);
+  const ordenSugerido = ordenes.length + 1;
+  const posicionActual = grupoOrden.findIndex(p => p.id === item?.id) + 1;
+  const orden = ordenElegido ?? (posicionActual || ordenSugerido);
+  const ordenProyectado = [...ordenes];
+  ordenProyectado.splice(Math.max(0, Math.min(ordenes.length, orden - 1)), 0, { id: item?.id ?? 'nuevo', nombre: item?.nombre ?? 'Nuevo registro', activo: item?.activo ?? true, publicado: item?.publicado ?? true });
   async function guardar(form: FormData) {
     if (subiendo) return;
+    if ((grupo !== "familias" && !familiaId) || (grupo === "presentaciones" && !productoId)) {setError("Selecciona la familia y el producto correspondientes.");return;}
     setAvisoId(id => id + 1);
     setError("");
     const valor = (n: string) => String(form.get(n) ?? "");
@@ -472,6 +546,11 @@ function Editor({
         });
     }
     try {
+      if (grupo === "presentaciones" && !item) {
+        const r = await fetch('/api/codigos/producto?codigo='+encodeURIComponent(valor("codigo")), {cache:'no-store',signal:AbortSignal.timeout(15000)});
+        if (!r.ok) throw new Error('No se pudo verificar el código. Reintenta.');
+        if (!(await r.json()).disponible) throw new Error('El código ya está utilizado. Elige otro o pulsa Sugerir.');
+      }
       await gestion(
         `catalogo/${grupo}${item ? "/" + item.id : ""}`,
         item ? "PATCH" : "POST",
@@ -497,78 +576,30 @@ function Editor({
         onInvalid={manejarInvalido}
         onInput={limpiarInvalido}
         onChange={limpiarInvalido}
+        onBlur={limpiarInvalido}
       >
         {grupo !== "familias" && (
-          <label className="campo">
-            Familia
-            <select
-              required
-              value={familiaId}
-              onChange={(e) => {
-                setFamiliaId(e.target.value);
-                setProductoId("");
-              }}
-            >
-              <option value="">Seleccionar familia</option>
-              {familias.map((f) => (
-                <option
-                  key={f.id}
-                  value={f.id}
-                  disabled={!f.activo && f.id !== familiaId}
-                >
-                  {f.nombre}
-                  {!f.activo ? " (inactiva)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectorCatalogo etiqueta="Familia" opciones={familias} valor={familiaId} familia cambiar={id=>{if(id===familiaId)return;setFamiliaId(id);setProductoId("");setOrdenElegido(null);}}/>
         )}
         {grupo === "presentaciones" ? (
           <>
-            <label className="campo">
-              Producto comercial
-              <select
-                required
-                disabled={!familiaId}
-                value={productoId}
-                onChange={(e) => setProductoId(e.target.value)}
-              >
-                <option value="">Seleccionar producto</option>
-                {productos
-                  .filter((p) => p.familiaId === familiaId)
-                  .map((p) => (
-                    <option
-                      key={p.id}
-                      value={p.id}
-                      disabled={!p.activo && p.id !== productoId}
-                    >
-                      {p.nombre}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <CodigoPresentacion familiaId={familiaId} existente={item?.codigo} />
+            <SelectorCatalogo key={"producto-"+familiaId} etiqueta="Producto comercial" opciones={productos.filter(p=>p.familiaId===familiaId).map(p=>p.imagenId||p.imagenOriginal?p:{...p,imagenId:familias.find(f=>f.id===familiaId)?.imagenId,imagenOriginal:familias.find(f=>f.id===familiaId)?.imagenOriginal})} valor={productoId} deshabilitado={!familiaId} cambiar={setProductoId}/>
+            <CodigoPresentacion key={familiaId} familiaId={familiaId} existente={item?.codigo} />
             <label className="campo">
               Presentación
-              <input
-                name="presentacion"
-                defaultValue={item?.presentacion}
-                required
-                maxLength={100}
-                pattern={PATRON_TEXTO_REQUERIDO}
-                data-validacion="Describe la presentación; no uses solamente espacios."
-              />
+              <select aria-label="Presentación" name="presentacion" defaultValue={item?.presentacion ?? ""} required>
+                <option value="">Seleccionar formato comercial</option>
+                {Array.from(new Set([...["Pieza","Paquete","Porción","Barra","Unidad"], ...(item?.presentacion ? [item.presentacion] : [])])).map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <small>Formato de venta; registra el peso por separado.</small>
             </label>
             <label className="campo">
               Tipo de empaque
-              <input
-                name="tipoEmpaque"
-                defaultValue={item?.tipoEmpaque}
-                required
-                maxLength={100}
-                pattern={PATRON_TEXTO_REQUERIDO}
-                data-validacion="Indica el tipo de empaque; no uses solamente espacios."
-              />
+              <select aria-label="Tipo de empaque" name="tipoEmpaque" defaultValue={item?.tipoEmpaque ?? ""} required>
+                <option value="">Seleccionar acondicionamiento</option>
+                {Array.from(new Set([...["Al vacío","Bolsa","Bandeja","Envoltura","Sin empaque","Otro"], ...(item?.tipoEmpaque ? [item.tipoEmpaque] : [])])).map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <small>Acondicionamiento del producto, independiente del formato de venta.</small>
             </label>
             <label className="campo">
               Peso (gramos)
@@ -586,10 +617,14 @@ function Editor({
               Precio (Bs)
               <input
                 name="precioBob"
+                aria-label="Precio (Bs)"
+                type="number"
                 inputMode="decimal"
-                pattern="[0-9]{1,10}([.][0-9]{1,2})?"
-                maxLength={13}
-                data-validacion="Ingresa un precio no negativo con punto decimal y hasta dos decimales. Ejemplo: 27.50."
+                min={estadoPrecio === 'VALIDADO' && (!item || Number(item.precioBob) > 0 || item.validacionComercial !== 'VALIDADO') ? "0.01" : "0"}
+                max="9999999999.99"
+                step="0.01"
+                data-validacion="Ingresa un precio válido con hasta dos decimales. Para confirmar una nueva presentación debe ser mayor que cero."
+                onKeyDown={e => { if (['e','E','+','-'].includes(e.key)) e.preventDefault(); }}
                 defaultValue={item?.precioBob}
                 required
               />
@@ -598,7 +633,8 @@ function Editor({
               Precio y presentación
               <select
                 name="validacionComercial"
-                defaultValue={item?.validacionComercial ?? "PROVISIONAL"}
+                value={estadoPrecio}
+                onChange={e => setEstadoPrecio(e.target.value)}
               >
                 {item?.validacionComercial === "LEGADO" && (
                   <option value="LEGADO">
@@ -624,6 +660,7 @@ function Editor({
               Nombre
               <input
                 name="nombre"
+                aria-label="Nombre"
                 defaultValue={item?.nombre}
                 required
                 maxLength={grupo === "familias" ? 70 : 120}
@@ -654,10 +691,17 @@ function Editor({
               <input
                 name="orden"
                 type="number"
-                min="0"
-                max="100000"
-                defaultValue={item?.orden ?? 0}
+                min="1"
+                max={ordenSugerido}
+                value={orden}
+                onChange={e => setOrdenElegido(e.target.value === "" ? null : Number(e.target.value))}
+                step="1"
+                required
               />
+              <small>Al insertar o mover un registro, los demás se desplazan. Última posición: {ordenSugerido}.</small>
+              <div className="tabla-contenedor" style={{maxHeight: "10rem", overflowY:"auto"}} aria-label="Orden resultante">
+                {ordenProyectado.map((p, indice) => <div key={p.id}>{indice + 1} · {p.id === (item?.id ?? "nuevo") ? <strong>{p.nombre} (seleccionado)</strong> : p.nombre}{p.publicado ? "" : " (oculto)"}</div>)}
+              </div>
             </label>
             <SelectorImagen
               imagenId={imagenId}
@@ -701,7 +745,7 @@ function Editor({
             Cancelar
           </button>
           <BotonEnviar
-            disabled={subiendo}
+            disabled={subiendo || (grupo !== "familias" && !familiaId) || (grupo === "presentaciones" && !productoId)}
             confirmacion={{
               titulo: "Guardar catálogo",
               mensaje:

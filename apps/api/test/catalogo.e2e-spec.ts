@@ -162,6 +162,18 @@ describe('Catálogo relacional y publicación (PostgreSQL real)', () => {
     expect(resultado.body.items[0].validadoPor).toBeTruthy();
   });
 
+  it('desplaza posiciones y normaliza el orden dentro de la familia', async () => {
+    const crear = async (nombre: string, orden: number) => (await request(app.getHttpServer()).post('/api/v1/catalogo/productos').set(auth()).send({ familiaId, nombre, orden }).expect(201)).body;
+    const segundo = await crear(`Orden segundo ${sufijo}`, 2);
+    const nuevo = await crear(`Orden nuevo ${sufijo}`, 2);
+    const listar = async () => (await request(app.getHttpServer()).get('/api/v1/catalogo/productos').query({ familiaId, limit: 100 }).set(auth()).expect(200)).body.items.map((p: {id:string;orden:number}) => [p.id,p.orden]);
+    expect(await listar()).toEqual([[comercialId,1],[nuevo.id,2],[segundo.id,3]]);
+    await request(app.getHttpServer()).patch('/api/v1/catalogo/productos/'+segundo.id).set(auth()).send({orden:1}).expect(200);
+    expect(await listar()).toEqual([[segundo.id,1],[comercialId,2],[nuevo.id,3]]);
+    const auditoria = await db.query("SELECT count(*)::int AS total FROM catalogo_auditoria WHERE entidad_id=$1 AND anterior->>'orden' <> posterior->>'orden'", [comercialId]);
+    expect(auditoria.rows[0].total).toBeGreaterThan(0);
+  });
+
   it('conserva identidad de SKU usado y precio del pedido al cambiar el precio actual', async () => {
     await request(app.getHttpServer())
       .post('/api/v1/lotes')

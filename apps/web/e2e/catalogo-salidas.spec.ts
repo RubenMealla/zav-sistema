@@ -5,7 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { guardarCatalogo } from "./soporte-catalogo";
+import { guardarCatalogo, elegirCatalogo } from "./soporte-catalogo";
 const API = "http://127.0.0.1:3001";
 async function login(request: APIRequestContext, rol = "ADMIN") {
   const r = await request.post(`${API}/api/v1/auth/login`, {
@@ -409,27 +409,22 @@ test("formularios rechazan nombres, códigos y precios inválidos y reinician se
     .getByRole("button", { name: "Crear presentación", exact: true })
     .click();
   editor = page.getByRole("region", { name: "Crear catálogo" });
-  const familia = editor.getByRole("combobox", {
-    name: "Familia",
-    exact: true,
-  });
-  const producto = editor.getByRole("combobox", {
-    name: "Producto comercial",
-    exact: true,
-  });
+  const producto=editor.getByRole("button",{name:"Producto comercial",exact:true});
   await expect(producto).toBeDisabled();
-  await familia.selectOption({ label: "Chorizos" });
-  await producto.selectOption({ label: "Chorizo Parrillero" });
-  await familia.selectOption({ label: "Salchichas" });
-  await expect(producto).toHaveValue("");
-  await expect(
-    producto.getByRole("option", { name: "Chorizo Parrillero" }),
-  ).toHaveCount(0);
-  await producto.selectOption({ label: "Salchicha Tipo Viena" });
+  await elegirCatalogo(editor,"Familia","Chorizos");
+  await elegirCatalogo(editor,"Producto comercial","Chorizo Parrillero");
+  await elegirCatalogo(editor,"Familia","Salchichas");
+  await expect(producto).toContainText("Seleccionar producto comercial");
+  await producto.click();
+  const opciones=editor.getByRole("group",{name:"Opciones de Producto comercial"});
+  await expect(opciones.getByRole("button",{name:"Chorizo Parrillero",exact:true})).toHaveCount(0);
+  await opciones.getByRole("button",{name:"Salchicha Tipo Viena",exact:true}).click();
+  await expect(producto).toContainText("Salchicha Tipo Viena");
+  await expect(editor.getByRole("combobox",{name:"Familia",exact:true})).toHaveCount(0);
   await editor
     .getByLabel("Presentación", { exact: true })
-    .fill("Paquete 500 g");
-  await editor.getByLabel("Tipo de empaque", { exact: true }).fill("Bolsa");
+    .selectOption("Paquete");
+  await editor.getByLabel("Tipo de empaque", { exact: true }).selectOption("Bolsa");
   await editor.getByLabel("Peso (gramos)", { exact: true }).fill("500");
   await editor.getByLabel("Precio (Bs)", { exact: true }).fill("27.50");
   for (const codigo of ["NO VALIDO", "_SKU", "A", "SKU/QA", "SKU@QA"]) {
@@ -443,7 +438,7 @@ test("formularios rechazan nombres, códigos y precios inválidos y reinician se
     ).toBe(false);
   }
   await editor.getByLabel("Código SKU", { exact: true }).fill("ZAV-500.QA_01");
-  for (const precio of ["-2", "2.345", "dos"]) {
+  for (const precio of ["-2", "2.345"]) {
     await editor.getByLabel("Precio (Bs)", { exact: true }).fill(precio);
     expect(
       await editor
@@ -451,7 +446,11 @@ test("formularios rechazan nombres, códigos y precios inválidos y reinician se
         .evaluate((e) => (e as HTMLFormElement).checkValidity()),
     ).toBe(false);
   }
-  await editor.getByLabel("Precio (Bs)", { exact: true }).fill("27.50");
+  const campoPrecio=editor.getByLabel("Precio (Bs)", {exact:true});
+  await campoPrecio.fill("");
+  await campoPrecio.pressSequentially("dos");
+  expect(await campoPrecio.evaluate(e=>(e as HTMLInputElement).validity.valid)).toBe(false);
+  await campoPrecio.fill("27.50");
   expect(
     await editor
       .locator("form")

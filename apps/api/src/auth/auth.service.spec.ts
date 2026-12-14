@@ -1,4 +1,5 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { Repository } from 'typeorm';
@@ -11,6 +12,7 @@ describe('AuthService', () => {
   const servicio = new AuthService(
     { findOne } as unknown as Repository<UsuarioEntity>,
     { signAsync } as unknown as JwtService,
+    {getOrThrow:()=> 'secreto-ficticio-para-pruebas-unitarias'} as unknown as ConfigService,
   );
 
   beforeEach(() => {
@@ -56,6 +58,7 @@ describe('AuthService', () => {
     expect(respuesta.usuario.rol).toBe('ADMINISTRADOR');
     expect(respuesta.accessToken).toBe('token-de-prueba');
     expect(JSON.stringify(respuesta)).not.toContain(contrasenaHash);
-    expect(signAsync).toHaveBeenCalledWith({ sub: '11111111-1111-4111-8111-111111111111' });
+    expect(signAsync).toHaveBeenCalledWith(expect.objectContaining({ sub: '11111111-1111-4111-8111-111111111111', inicio:expect.any(Number), credencial:expect.any(String) }), {expiresIn:900});
+    expect(JSON.stringify(signAsync.mock.calls)).not.toContain(contrasenaHash);
   });
 });
