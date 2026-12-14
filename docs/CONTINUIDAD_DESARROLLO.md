@@ -100,3 +100,7 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 ### Administración de personas durante ensayo
 
 - Se incorporan usuarios (creación, consulta, edición de nombre/identificador, contraseña Argon2id y estado), con proyección sin hash, rol histórico inmutable y protección transaccional del administrador activo. Consulta de clientes por ambos roles; escritura exclusiva de vendedor. Panel paginado y contraseña con visibilidad y confirmación. Sin alterar tablas. Revocación inmediata de JWT tras cambio de contraseña y renovación por actividad se tratan en el lote de autenticación; no se afirma resuelto todavía.
+
+### Catálogo y formularios de ensayo
+
+- Orden actual por familia/producto y siguiente sugerido, consulta de SKU (incluye inactivos) y nueva comprobación antes del guardado; UNIQUE sigue siendo autoridad. Selectores de presentación y empaque conservan valores históricos; peso separado; precio numérico y positivo para nuevas confirmaciones, cero provisional/histórico compatible con Anexo H. Validaciones de campo compartidas muestran motivo y conservan el modelo de datos. Pendiente comprobación funcional en navegador.

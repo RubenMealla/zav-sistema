@@ -12,7 +12,6 @@ import {
   manejarInvalido,
   limpiarInvalido,
   PATRON_NOMBRE,
-  PATRON_TEXTO_REQUERIDO,
 } from "../componentes/validacion-formularios";
 import { gestion, mensajeError, todasLasPaginas, useSesionGestion } from "./lib/gestion-cliente";
 
@@ -61,6 +60,7 @@ export function CatalogoPanel() {
   const [cargando, setCargando] = useState(true);
   const revision = useRef(0);
   const [referencias, setReferencias] = useState(0);
+  const [referenciasListas, setReferenciasListas] = useState(false);
   function abrirEditor(item: Item | null) {
     setMensaje("");
     setError("");
@@ -76,10 +76,11 @@ export function CatalogoPanel() {
         if (vigente) {
           setFamilias(f);
           setProductos(p);
+          setReferenciasListas(true);
         }
       })
       .catch((e) => {
-        if (vigente) { setError(mensajeError(e)); setAvisoId(id => id + 1); }
+        if (vigente) { setReferenciasListas(false); setError(mensajeError(e)); setAvisoId(id => id + 1); }
       });
     return () => {
       vigente = false;
@@ -216,7 +217,7 @@ export function CatalogoPanel() {
         )}
         <button
           className="boton boton-primario"
-          disabled={cargando}
+          disabled={cargando || !referenciasListas}
           onClick={() => abrirEditor(null)}
         >
           Crear{" "}
@@ -437,6 +438,9 @@ function Editor({
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState("");
   const [avisoId, setAvisoId] = useState(0);
+  const [estadoPrecio, setEstadoPrecio] = useState(item?.validacionComercial ?? 'PROVISIONAL');
+  const ordenes = (grupo === 'familias' ? familias : productos.filter(p => p.familiaId === familiaId)).filter(p => p.id !== item?.id).sort((a,b) => (a.orden ?? 0)-(b.orden ?? 0) || a.nombre.localeCompare(b.nombre,'es'));
+  const ordenSugerido = Math.min(100000, ordenes.reduce((max,p)=>Math.max(max,p.orden ?? 0),-1)+1);
   async function guardar(form: FormData) {
     if (subiendo) return;
     setAvisoId(id => id + 1);
@@ -472,6 +476,11 @@ function Editor({
         });
     }
     try {
+      if (grupo === "presentaciones" && !item) {
+        const r = await fetch('/api/codigos/producto?codigo='+encodeURIComponent(valor("codigo")), {cache:'no-store',signal:AbortSignal.timeout(15000)});
+        if (!r.ok) throw new Error('No se pudo verificar el código. Reintenta.');
+        if (!(await r.json()).disponible) throw new Error('El código ya está utilizado. Elige otro o pulsa Sugerir.');
+      }
       await gestion(
         `catalogo/${grupo}${item ? "/" + item.id : ""}`,
         item ? "PATCH" : "POST",
@@ -547,28 +556,22 @@ function Editor({
                   ))}
               </select>
             </label>
-            <CodigoPresentacion familiaId={familiaId} existente={item?.codigo} />
+            <CodigoPresentacion key={familiaId} familiaId={familiaId} existente={item?.codigo} />
             <label className="campo">
               Presentación
-              <input
-                name="presentacion"
-                defaultValue={item?.presentacion}
-                required
-                maxLength={100}
-                pattern={PATRON_TEXTO_REQUERIDO}
-                data-validacion="Describe la presentación; no uses solamente espacios."
-              />
+              <select name="presentacion" defaultValue={item?.presentacion ?? ""} required>
+                <option value="">Seleccionar formato comercial</option>
+                {Array.from(new Set([...["Pieza","Paquete","Porción","Barra","Unidad"], ...(item?.presentacion ? [item.presentacion] : [])])).map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <small>Formato de venta; registra el peso por separado.</small>
             </label>
             <label className="campo">
               Tipo de empaque
-              <input
-                name="tipoEmpaque"
-                defaultValue={item?.tipoEmpaque}
-                required
-                maxLength={100}
-                pattern={PATRON_TEXTO_REQUERIDO}
-                data-validacion="Indica el tipo de empaque; no uses solamente espacios."
-              />
+              <select name="tipoEmpaque" defaultValue={item?.tipoEmpaque ?? ""} required>
+                <option value="">Seleccionar acondicionamiento</option>
+                {Array.from(new Set([...["Al vacío","Bolsa","Bandeja","Envoltura","Sin empaque","Otro"], ...(item?.tipoEmpaque ? [item.tipoEmpaque] : [])])).map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <small>Acondicionamiento del producto, independiente del formato de venta.</small>
             </label>
             <label className="campo">
               Peso (gramos)
@@ -586,10 +589,13 @@ function Editor({
               Precio (Bs)
               <input
                 name="precioBob"
+                type="number"
                 inputMode="decimal"
-                pattern="[0-9]{1,10}([.][0-9]{1,2})?"
-                maxLength={13}
-                data-validacion="Ingresa un precio no negativo con punto decimal y hasta dos decimales. Ejemplo: 27.50."
+                min={estadoPrecio === 'VALIDADO' && (!item || Number(item.precioBob) > 0 || item.validacionComercial !== 'VALIDADO') ? "0.01" : "0"}
+                max="9999999999.99"
+                step="0.01"
+                data-validacion="Ingresa un precio válido con hasta dos decimales. Para confirmar una nueva presentación debe ser mayor que cero."
+                onKeyDown={e => { if (['e','E','+','-'].includes(e.key)) e.preventDefault(); }}
                 defaultValue={item?.precioBob}
                 required
               />
@@ -598,7 +604,8 @@ function Editor({
               Precio y presentación
               <select
                 name="validacionComercial"
-                defaultValue={item?.validacionComercial ?? "PROVISIONAL"}
+                value={estadoPrecio}
+                onChange={e => setEstadoPrecio(e.target.value)}
               >
                 {item?.validacionComercial === "LEGADO" && (
                   <option value="LEGADO">
@@ -656,8 +663,15 @@ function Editor({
                 type="number"
                 min="0"
                 max="100000"
-                defaultValue={item?.orden ?? 0}
+                key={grupo === "productos" ? familiaId : "familias"}
+                defaultValue={item?.orden ?? ordenSugerido}
+                step="1"
+                required
               />
+              <small>Los números menores aparecen primero. Nuevo sugerido: {ordenSugerido}.</small>
+              <div className="tabla-contenedor" style={{maxHeight: "10rem", overflowY:"auto"}} aria-label="Orden actual">
+                {ordenes.length ? ordenes.map(p => <div key={p.id}>{p.orden ?? 0} · {p.nombre}{p.publicado ? "" : " (oculto)"}</div>) : <small>No hay otros registros en este grupo.</small>}
+              </div>
             </label>
             <SelectorImagen
               imagenId={imagenId}

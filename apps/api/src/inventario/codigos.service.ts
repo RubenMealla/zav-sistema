@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { fechaHoyBolivia, fechaIso, nombreTexto, objeto, uuid } from './validacion.js';
+import { fechaHoyBolivia, fechaIso, nombreTexto, objeto, uuid, codigo } from './validacion.js';
 
 const PREFIJOS: Record<string, string> = {
   MORTADELAS: 'MTD', CHORIZOS: 'CHO', SALCHICHAS: 'SAL', MORCILLAS: 'MRC',
@@ -36,7 +36,13 @@ export class CodigosService {
   }
 
   async producto(entrada: Record<string, unknown>) {
-    const q = objeto(entrada, ['familiaId', 'familia']);
+    const q = objeto(entrada, ['familiaId', 'familia', 'codigo']);
+    if (q.codigo !== undefined) {
+      if(q.familiaId !== undefined || q.familia !== undefined) throw new BadRequestException('Consulta solo un código.');
+      const sku=codigo(q.codigo,'codigo',40);
+      const [fila]=await this.db.query<{usado:boolean}[]>('SELECT EXISTS(SELECT 1 FROM producto WHERE upper(codigo)=upper($1)) AS usado',[sku]);
+      return {codigo:sku,disponible:!fila.usado};
+    }
     if ((q.familiaId === undefined) === (q.familia === undefined))
       throw new BadRequestException('Selecciona una familia.');
     let nombre: string;

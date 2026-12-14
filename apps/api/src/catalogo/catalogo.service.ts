@@ -382,6 +382,10 @@ export class CatalogoService {
             valores.familia = c.familia;
           }
         }
+        if ((!id || valores.precio_bob !== undefined || (valores.validacion_comercial === 'VALIDADO' && anterior?.validacion_comercial !== 'VALIDADO')) &&
+            (valores.validacion_comercial ?? anterior?.validacion_comercial) === 'VALIDADO' && Number(valores.precio_bob ?? anterior?.precio_bob) <= 0) {
+          throw new BadRequestException('Una presentación confirmada requiere un precio mayor que cero.');
+        }
         const columnas = Object.keys(valores),
           params = Object.values(valores);
         const [posterior] = (await m.query(
