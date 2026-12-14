@@ -86,6 +86,10 @@ def verificarProduccionZav = tasks.register("verificarProduccionZav", Exec) {
     workingDir movilDir.asFile
     commandLine "node", lanzadorZav.asFile.absolutePath, "release", "--verificar"
 }
-tasks.matching { it.name == "preProductionReleaseBuild" }.configureEach {
+// AGP puede preparar variantes ajenas para modelos/lint. No ligar la guarda a preBuild.
+// El lanzador ya verifica las tareas de JS/config Expo de producción.
+// Mantener además la guarda en las salidas de empaquetado, aun con assets en caché.
+tasks.matching { it.name in ["packageProductionRelease", "packageProductionReleaseBundle",
+                            "bundleProductionRelease", "assembleProductionRelease"] }.configureEach {
     dependsOn(verificarProduccionZav)
 }
