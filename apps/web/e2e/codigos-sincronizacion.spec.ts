@@ -89,3 +89,44 @@ test('un pedido del contrato móvil aparece y cambia de estado en una web ya abi
   await page.goto('/panel?vista=pedidos&pedidoEstado=CANCELADO');
   await expect(page.getByRole('row').filter({ hasText: codigo })).toContainText('CANCELADO');
 });
+
+
+test('busca un lote por producto y condición en los dos historiales y los modales', async ({page,request})=>{
+  const admin=await login(request);
+  const headers={Authorization:`Bearer ${admin.accessToken}`};
+  const codigo=`SELECTOR-${Date.now()}`;
+  const producto=await request.post(API+'/api/v1/productos',{headers,data:{codigo,nombre:`Producto ${codigo}`,familia:'QA selectores',presentacion:'Unidad QA',pesoGramos:100,precioBob:'5.00',validacionComercial:'VALIDADO'}});
+  expect(producto.status()).toBe(201);
+  const p=await producto.json();
+  const registro=await request.post(API+'/api/v1/lotes',{headers,data:{operacionClave:randomUUID(),productoId:p.id,codigo:'L-'+codigo,elaboradoEl:'2026-01-01',venceEl:'2099-01-01',cantidadInicial:3,ubicacionCodigo:'PRODUCCION_ALMACENAMIENTO'}});
+  expect(registro.status()).toBe(201);
+  const lote=await registro.json();
+  await entrar(page,admin.accessToken);
+  for(const [vista,boton,historial] of [['condiciones','Gestionar condición','Ver historial de condición'],['movimientos','Nuevo traslado','Ver historial del lote']]){
+    await page.goto('/panel?vista='+vista);
+    const filtro=page.locator('form').filter({has:page.getByLabel(historial,{exact:true})});
+    await filtro.getByLabel('Buscar lote o producto en todo el inventario').fill(codigo);
+    await filtro.getByLabel('Filtrar por condición del lote').selectOption('RETENIDO');
+    const ficha=filtro.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp('L-'+codigo)});
+    await expect(ficha).toContainText('QA selectores');
+    await expect(ficha.locator('.badge-ambar')).toHaveText('RETENIDO');
+    await ficha.click();
+    await expect(filtro.getByLabel(historial,{exact:true})).toHaveValue(lote.id);
+    await filtro.getByRole('button',{name:'Consultar',exact:true}).click();
+    await expect(page).toHaveURL(url=>url.searchParams.get(vista==='condiciones'?'historialCondicionLoteId':'historialLoteId')===lote.id);
+    await page.getByRole('button',{name:boton,exact:true}).click();
+    const modal=page.getByRole('dialog');
+    await modal.getByLabel('Buscar lote o producto en todo el inventario').fill(codigo);
+    const tarjeta=modal.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp('L-'+codigo)});
+    await tarjeta.click();
+    await expect(tarjeta).toHaveAttribute('aria-pressed','true');
+    if(vista==='movimientos'){
+      const referencia=modal.getByLabel('Referencia',{exact:true});
+      await expect(referencia).toHaveValue(/^TR-[A-F0-9]{32}$/);
+      await referencia.fill('REFERENCIA-QA');
+      await modal.getByRole('button',{name:'Restaurar'}).click();
+      await expect(referencia).toHaveValue(/^TR-[A-F0-9]{32}$/);
+    }
+    await modal.getByRole('button',{name:'Cerrar ventana'}).click();
+  }
+});

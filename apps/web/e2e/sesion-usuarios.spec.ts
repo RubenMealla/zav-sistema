@@ -54,3 +54,37 @@ test('usuarios y clientes: permisos, cambio de contraseña y revocación',async(
     expect((await request.patch(api+'/admin/usuarios/'+usuario.id,{headers:admin,data:{activo:false}})).status()).toBe(200);
   }
 });
+
+
+test('acciones de usuario en el panel sin cambiar rol ni credenciales', async ({page,request})=>{
+  const api=process.env.API_BASE_URL??'http://127.0.0.1:3001';
+  const r=await request.post(api+'/api/v1/auth/login',{data:{identificador:process.env.QA_ADMIN_IDENTIFICADOR,contrasena:process.env.QA_ADMIN_PASSWORD}});
+  expect(r.status()).toBe(200);
+  const token=(await r.json()).accessToken;
+  const headers={Authorization:'Bearer '+token};
+  const identificador='acciones.'+randomUUID();
+  const alta=await request.post(api+'/api/v1/admin/usuarios',{headers,data:{identificador,nombre:'Usuario acciones QA',rol:'VENDEDOR',contrasena:randomUUID()}});
+  expect(alta.status()).toBe(201);
+  const usuario=await alta.json();
+  try{
+    await page.context().addCookies([{name:'zav_acceso',value:token,domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+    await page.goto('/panel?vista=usuarios');
+    await page.getByLabel('Buscar',{exact:true}).fill(identificador);
+    const fila=page.getByRole('row').filter({hasText:identificador});
+    await fila.getByRole('button',{name:'Detalles',exact:true}).click();
+    const detalle=page.getByRole('dialog',{name:'Detalles del usuario'});
+    await expect(detalle).toContainText(identificador);
+    await expect(detalle).toContainText('Vendedor');
+    await detalle.getByRole('button',{name:'Cerrar ventana'}).click();
+    await fila.getByRole('button',{name:'Desactivar',exact:true}).click();
+    await page.getByRole('button',{name:'Confirmar desactivación'}).click();
+    await expect(fila.getByRole('button',{name:'Activar',exact:true})).toBeVisible();
+    await fila.getByRole('button',{name:'Activar',exact:true}).click();
+    await page.getByRole('button',{name:'Confirmar activación'}).click();
+    await expect(fila.getByRole('button',{name:'Desactivar',exact:true})).toBeVisible();
+    await page.getByLabel('Buscar',{exact:true}).fill(process.env.QA_ADMIN_IDENTIFICADOR!);
+    await expect(page.getByRole('row').filter({hasText:process.env.QA_ADMIN_IDENTIFICADOR!}).getByRole('button',{name:'Desactivar',exact:true})).toBeDisabled();
+  }finally{
+    await request.patch(api+'/api/v1/admin/usuarios/'+usuario.id,{headers,data:{activo:false}});
+  }
+});

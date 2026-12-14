@@ -20,7 +20,7 @@ import {
 import {
   configurarGeorreferenciaDespacho,
 } from './acciones';
-import { SelectorInventario } from '../componentes/selector-inventario';
+import { SelectorInventario, type OpcionInventario } from '../componentes/selector-inventario';
 import { Paginacion } from '../componentes/paginacion';
 
 import { API_BASE_URL as API } from '../lib/api-servidor';
@@ -36,7 +36,7 @@ type Producto = {
 };
 
 type Saldo = { codigo: string; cantidad_fisica: number; cantidad_comprometida: number };
-type Lote = { id: string; codigo: string; productoId: string; condicion: string; venceEl: string; existencias: Saldo[] };
+type Lote = OpcionInventario & { productoId: string; condicion: string; venceEl: string; existencias: Saldo[] };
 type Movimiento = {
   id: string;
   tipo: string;
@@ -452,7 +452,7 @@ export default async function Panel({
                 <div className="condiciones-lista">
                   {itemsLotes.length === 0 ? <div className="estado-vacio"><p>No hay lotes registrados.</p></div> : itemsLotes.map((lote) => (
                     <div className="condicion-fila" key={lote.id}>
-                      <div><strong>{lote.codigo}</strong><span>Vence {lote.venceEl}</span></div>
+                      <div><strong>{lote.nombre ?? lote.codigo}</strong><span>{[lote.familia, lote.presentacion].filter(Boolean).join(" · ")}</span><span>{lote.codigo} · Vence {lote.venceEl}</span></div>
                       <div className="condicion-fila-acciones">
                         <span className={condicionClase(lote.condicion)}>{lote.condicion}</span>
                         <Modal boton="Gestionar este lote" titulo="Cambiar condición del lote" descripcion="La decisión quedará registrada con usuario, fecha y motivo." variante="secundaria">
@@ -478,7 +478,7 @@ export default async function Panel({
                   <div><span className="eyebrow">AUDITORÍA</span><h2>Historial de condición</h2></div>
                   <form method="get" className="filtro-inline">
                     <input type="hidden" name="vista" value="condiciones" />
-                    <SelectorInventario key={parametros.historialCondicionLoteId ?? 'sin-lote'} tipo="lotes" iniciales={opcionesHistorial} id="historialCondicionLoteId" name="historialCondicionLoteId" value={parametros.historialCondicionLoteId} etiqueta="Ver historial de condición" />
+                    <SelectorInventario key={parametros.historialCondicionLoteId ?? 'sin-lote'} tipo="lotes" visual iniciales={opcionesHistorial} id="historialCondicionLoteId" name="historialCondicionLoteId" value={parametros.historialCondicionLoteId} etiqueta="Ver historial de condición" />
                     <button type="submit" className="boton boton-secundario">Consultar</button>
                   </form>
                 </div>
@@ -639,7 +639,7 @@ export default async function Panel({
                 <div className="historial-etiqueta"><Icono nombre="historial" tamano={19} /><span>Historial por lote</span></div>
                 <form method="get" className="filtro-inline">
                   <input type="hidden" name="vista" value="movimientos" />
-                  <SelectorInventario key={parametros.historialLoteId ?? 'sin-lote'} tipo="lotes" iniciales={opcionesHistorial} id="historialLoteId" name="historialLoteId" value={parametros.historialLoteId} etiqueta="Ver historial del lote" />
+                  <SelectorInventario key={parametros.historialLoteId ?? 'sin-lote'} tipo="lotes" visual iniciales={opcionesHistorial} id="historialLoteId" name="historialLoteId" value={parametros.historialLoteId} etiqueta="Ver historial del lote" />
                   <button type="submit" className="boton boton-secundario">Consultar</button>
                 </form>
               </div>

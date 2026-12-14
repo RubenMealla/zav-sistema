@@ -185,6 +185,16 @@ export class MovimientosService {
         return previo.id;
       }
 
+      // Serializar referencias nuevas de traslado después del reenvío idempotente.
+      if (referencia !== null) {
+        await manager.query("SELECT pg_advisory_xact_lock(hashtext('traslado:referencia:' || lower(btrim($1::text))))", [referencia]);
+        const [ocupada] = await manager.query<{ usada: boolean }[]>(
+          "SELECT EXISTS(SELECT 1 FROM movimiento WHERE tipo='TRASLADO' AND lower(btrim(referencia))=lower(btrim($1::text))) AS usada",
+          [referencia],
+        );
+        if (ocupada.usada) throw new ConflictException('La referencia ya está utilizada en otro traslado. Introduce una referencia diferente.');
+      }
+
       const referencias = (await manager.query(
         'SELECT producto_id FROM lote WHERE id = $1::uuid',
         [loteId],

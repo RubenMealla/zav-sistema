@@ -68,7 +68,8 @@ test('permite gestionar inventario desde módulos, modales y notificaciones', as
   await page.getByLabel('Contraseña', { exact: true }).fill(contrasena);
   await page.getByRole('button', { name: /Ingresar al sistema/ }).click();
 
-  await expect(page).toHaveURL(/\/panel\?mensaje=sesion-iniciada$/);
+  await expect(page).toHaveURL(url => url.pathname === '/panel');
+  await expect(page.getByText('Sesión iniciada correctamente.',{exact:true})).toBeVisible();
   const modulos = page.getByRole('navigation', { name: 'Módulos del sistema', exact: true });
   await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible();
   await expect(page.getByText('Trabaja por módulo')).toBeVisible();
@@ -110,7 +111,7 @@ test('permite gestionar inventario desde módulos, modales y notificaciones', as
   await modalLote.getByRole('button', { name: 'Guardar lote e ingreso' }).click();
   await confirmar(page, 'Sí, registrar lote');
 
-  await expect(page).toHaveURL(/\/panel\?vista=lotes&mensaje=lote$/);
+  await expect(page).toHaveURL(url => url.pathname === '/panel' && url.searchParams.get('vista') === 'lotes');
   await expect(page.getByRole('status')).toContainText('Lote e ingreso inicial registrados correctamente');
   // La mutación y la consulta de la tabla son solicitudes distintas. Se recarga
   // la vista antes de validar la fila para evitar una carrera de refresco del RSC.
@@ -126,15 +127,24 @@ test('permite gestionar inventario desde módulos, modales y notificaciones', as
   await modulos.getByRole('link', { name: 'Movimientos', exact: true }).click();
   await page.getByRole('button', { name: 'Nuevo traslado' }).click();
   const modalTraslado = page.getByRole('dialog');
-  await modalTraslado.getByLabel('Lote a trasladar').selectOption({ label: `${loteCodigo} · RETENIDO` });
+  await modalTraslado.getByLabel('Buscar lote o producto en todo el inventario').fill(loteCodigo);
+  await modalTraslado.getByLabel('Filtrar por condición del lote').selectOption('RETENIDO');
+  const fichaTraslado=modalTraslado.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp(loteCodigo)});
+  await expect(fichaTraslado).toContainText('RETENIDO');
+  await fichaTraslado.click();
+  await expect(fichaTraslado).toHaveAttribute('aria-pressed','true');
   await modalTraslado.getByLabel('Cantidad').fill('5');
   await modalTraslado.getByLabel('Origen').selectOption('PRODUCCION_ALMACENAMIENTO');
   await modalTraslado.getByLabel('Destino').selectOption('VENTA_DESPACHO');
-  await modalTraslado.getByLabel(/Referencia/).fill('QA-UI-TR-001');
+  await expect(modalTraslado.getByLabel('Referencia',{exact:true})).toHaveValue(/^TR-[A-F0-9]{32}$/);
+  await modalTraslado.getByLabel('Referencia',{exact:true}).fill(`QA-UI-TR-${ejecucion}`);
+  await modalTraslado.getByRole('button',{name:'Restaurar'}).click();
+  await expect(modalTraslado.getByLabel('Referencia',{exact:true})).toHaveValue(/^TR-[A-F0-9]{32}$/);
+  await modalTraslado.getByLabel('Referencia',{exact:true}).fill(`QA-UI-TR-${ejecucion}`);
   await modalTraslado.getByRole('button', { name: 'Guardar traslado' }).click();
   await confirmar(page, 'Sí, registrar traslado');
 
-  await expect(page).toHaveURL(/\/panel\?vista=movimientos&mensaje=traslado&historialLoteId=[0-9a-f-]+$/);
+  await expect(page).toHaveURL(url => url.pathname === '/panel' && url.searchParams.get('vista') === 'movimientos' && /^[0-9a-f-]+$/.test(url.searchParams.get('historialLoteId') ?? ''));
   await expect(page.getByRole('status')).toContainText('Traslado registrado correctamente');
   const filaTraslado = page.getByRole('row')
     .filter({ has: page.getByRole('cell', { name: loteCodigo }) })
@@ -160,7 +170,7 @@ test('permite gestionar inventario desde módulos, modales y notificaciones', as
   await modalCondicion.getByRole('button', { name: 'Guardar condición' }).click();
   await confirmar(page, 'Sí, guardar condición');
 
-  await expect(page).toHaveURL(/\/panel\?vista=condiciones&mensaje=condicion&historialCondicionLoteId=[0-9a-f-]+$/);
+  await expect(page).toHaveURL(url => url.pathname === '/panel' && url.searchParams.get('vista') === 'condiciones' && /^[0-9a-f-]+$/.test(url.searchParams.get('historialCondicionLoteId') ?? ''));
   await expect(page.getByRole('status')).toContainText('Condición del lote actualizada correctamente');
   const filaCondicion = page.locator('.condicion-fila').filter({ hasText: loteCodigo });
   await expect(filaCondicion.locator('.condicion-fila-acciones > span').getByText('LIBERADO', { exact: true })).toBeVisible();
@@ -169,7 +179,11 @@ test('permite gestionar inventario desde módulos, modales y notificaciones', as
 
   await page.getByRole('button', { name: 'Gestionar condición' }).click();
   const modalBloqueo = page.getByRole('dialog');
-  await modalBloqueo.locator('select[name="loteId"]').selectOption({ label: `${loteCodigo} · LIBERADO` });
+  await modalBloqueo.getByLabel('Buscar lote o producto en todo el inventario').fill(loteCodigo);
+  await modalBloqueo.getByLabel('Filtrar por condición del lote').selectOption('LIBERADO');
+  const fichaBloqueo=modalBloqueo.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp(loteCodigo)});
+  await expect(fichaBloqueo).toContainText('LIBERADO');
+  await fichaBloqueo.click();
   await modalBloqueo.locator('select[name="accion"]').selectOption('bloquear');
   await modalBloqueo.locator('input[name="motivo"]').fill('QA UI: observación temporal');
   await modalBloqueo.getByRole('button', { name: 'Guardar condición' }).click();

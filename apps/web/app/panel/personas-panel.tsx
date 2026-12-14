@@ -5,7 +5,7 @@ import { BotonEnviar, Notificacion } from '../componentes/interacciones';
 import { Ventana } from '../componentes/ventana';
 import { Icono } from '../componentes/icono';
 import { manejarInvalido, limpiarInvalido, PATRON_NOMBRE } from '../componentes/validacion-formularios';
-type Persona = { id:string; nombre:string; identificador?:string; rol?:string; telefono?:string|null; direccion?:string; activo:boolean; ubicacion?:{latitud:number;longitud:number}|null };
+type Persona = { id:string; nombre:string; identificador?:string; rol?:string; telefono?:string|null; direccion?:string; activo:boolean; creadoEn?:string; ubicacion?:{latitud:number;longitud:number}|null };
 export function PersonasPanel({modo,actor}:{modo:'usuarios'|'clientes';actor:string}) {
   useSesionGestion();
   const usuarios=modo==='usuarios', ruta=usuarios?'admin/usuarios':'clientes';
@@ -13,6 +13,9 @@ export function PersonasPanel({modo,actor}:{modo:'usuarios'|'clientes';actor:str
   const [resultado,setResultado]=useState<{items:Persona[];total:number}|null>(null);
   const [error,setError]=useState(''), [ok,setOk]=useState(0);
   const [edicion,setEdicion]=useState<Persona|null|undefined>();
+  const [detalle,setDetalle]=useState<Persona>();
+  const [estadoObjetivo,setEstadoObjetivo]=useState<Persona>();
+  const [errorEstado,setErrorEstado]=useState('');
   useEffect(()=>{
     let vigente=true;
     const t=window.setTimeout(async()=>{
@@ -21,6 +24,13 @@ export function PersonasPanel({modo,actor}:{modo:'usuarios'|'clientes';actor:str
     },200);
     return ()=>{vigente=false;clearTimeout(t);};
   },[q,activo,page,revision,ruta]);
+  async function cambiarEstado(item: Persona) {
+    setErrorEstado('');
+    try {
+      await gestion('admin/usuarios/'+item.id,'PATCH',{activo:!item.activo});
+      setEstadoObjetivo(undefined);setOk(v=>v+1);setRevision(v=>v+1);
+    } catch(e) {setErrorEstado(mensajeError(e));}
+  }
   return <section className="gestion-modulo">
     {error && <Notificacion tipo="error" mensaje={error}/>}
     {ok>0 && <Notificacion key={ok} tipo="exito" mensaje="Usuario guardado correctamente."/>}
@@ -32,10 +42,24 @@ export function PersonasPanel({modo,actor}:{modo:'usuarios'|'clientes';actor:str
     </div>
     <p>{usuarios?'Usuarios':'Clientes'} que coinciden con la consulta: <strong>{resultado?.total ?? '—'}</strong>. {!usuarios && 'El registro y la edición se realizan desde la aplicación del vendedor.'}</p>
     <div className="gestion-tabla"><table><thead><tr><th>Nombre</th><th>{usuarios?'Identificador':'Teléfono'}</th><th>{usuarios?'Rol':'Dirección'}</th><th>Estado</th><th>{usuarios?'Acciones':'Ubicación'}</th></tr></thead><tbody>
-      {resultado?.items.map(c=><tr key={c.id}><td>{c.nombre}</td><td>{usuarios?c.identificador:c.telefono??'—'}</td><td>{usuarios?c.rol:c.direccion}</td><td>{c.activo?'Activo':'Inactivo'}</td><td>{usuarios?<button type="button" className="boton boton-secundario" onClick={()=>setEdicion(c)}>Editar</button>:c.ubicacion?'Confirmada':'Sin confirmar'}</td></tr>)}
+      {resultado?.items.map(c=><tr key={c.id}><td>{c.nombre}</td><td>{usuarios?c.identificador:c.telefono??'—'}</td><td>{usuarios?c.rol:c.direccion}</td><td><span className={c.activo?'badge badge-verde':'badge badge-rojo'}>{c.activo?'Activo':'Inactivo'}</span></td><td>{usuarios?<div className="acciones-usuario">
+        <button type="button" className="boton boton-terciario" onClick={()=>setDetalle(c)}>Detalles</button>
+        <button type="button" className="boton boton-secundario" onClick={()=>setEdicion(c)}>Editar</button>
+        <button type="button" className="boton boton-terciario" disabled={c.activo&&c.identificador===actor} title={c.activo&&c.identificador===actor?'No puedes desactivar tu propia cuenta':undefined} onClick={()=>{setErrorEstado('');setEstadoObjetivo(c);}}>{c.activo?'Desactivar':'Activar'}</button>
+      </div>:c.ubicacion?'Confirmada':'Sin confirmar'}</td></tr>)}
       {!resultado?.items.length && <tr><td colSpan={5}>{error?'No se pudo consultar.':resultado?'No hay registros para esta consulta.':'Cargando…'}</td></tr>}
     </tbody></table></div>
     <div className="gestion-barra"><button className="boton boton-secundario" type="button" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Anterior</button><span>Página {page}</span><button className="boton boton-secundario" type="button" disabled={!resultado||page*20>=resultado.total} onClick={()=>setPage(p=>p+1)}>Siguiente</button></div>
+    {detalle && <Ventana titulo="Detalles del usuario" etiqueta="USUARIOS" cerrar={()=>setDetalle(undefined)}>
+      <dl className="detalle-grid"><div><dt>Nombre</dt><dd>{detalle.nombre}</dd></div><div><dt>Identificador</dt><dd>{detalle.identificador}</dd></div><div><dt>Rol</dt><dd>{detalle.rol==='ADMINISTRADOR'?'Administrador':'Vendedor'}</dd></div><div><dt>Estado</dt><dd>{detalle.activo?'Activo':'Inactivo'}</dd></div>{detalle.creadoEn&&<div><dt>Registro</dt><dd>{new Date(detalle.creadoEn).toLocaleString('es-BO',{timeZone:'America/La_Paz'})}</dd></div>}</dl>
+    </Ventana>}
+    {estadoObjetivo && <Ventana titulo={estadoObjetivo.activo?'Desactivar usuario':'Activar usuario'} etiqueta="USUARIOS" cerrar={()=>setEstadoObjetivo(undefined)}>
+      <form action={async()=>cambiarEstado(estadoObjetivo)}>
+        <p>{estadoObjetivo.activo?'Se impedirá el acceso de':'Se permitirá el acceso de'} <strong>{estadoObjetivo.nombre}</strong> ({estadoObjetivo.identificador}). Se conservarán su rol e historial.</p>
+        {errorEstado&&<p role="alert">{errorEstado}</p>}
+        <div className="modal-acciones"><button type="button" className="boton boton-terciario" onClick={()=>setEstadoObjetivo(undefined)}>Cancelar</button><BotonEnviar>{estadoObjetivo.activo?'Confirmar desactivación':'Confirmar activación'}</BotonEnviar></div>
+      </form>
+    </Ventana>}
     {edicion!==undefined && <Ventana titulo={edicion?'Editar usuario':'Crear usuario'} etiqueta="USUARIOS" cerrar={()=>setEdicion(undefined)}>
       <EditorUsuario item={edicion} actor={actor} cerrar={()=>setEdicion(undefined)} guardado={()=>{setEdicion(undefined);setOk(v=>v+1);setRevision(v=>v+1);}}/>
     </Ventana>}

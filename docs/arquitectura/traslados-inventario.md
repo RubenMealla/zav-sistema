@@ -99,3 +99,7 @@ Resultados registrados:
 La evidencia detallada está en `docs/pruebas/verificacion-traslados-inventario.md`.
 
 No se declara implementada en este documento una regla de liberación de lotes ni una salida comercial.
+
+## Referencia de nuevos traslados — revisión 14/12/2026
+
+La referencia sigue siendo opcional (hasta 80 caracteres), igual que el motivo salvo la regla de inspección ya existente. La web sugiere `TR-` seguido del UUID de operación sin guiones, en mayúsculas; se puede editar, restaurar o dejar vacío. Una referencia no vacía de un nuevo traslado no puede coincidir con la de otro traslado, ignorando espacios exteriores y mayúsculas. Se comprueba bajo bloqueo transaccional y después de resolver el reenvío idempotente. No es un sustituto de `operacionClave`. Se preservan las referencias históricas, incluso repetidas, y las de otros tipos de movimiento (pueden corresponder a una operación multilote). No se renumeran registros ni se agrega una restricción global retroactiva.

@@ -124,3 +124,12 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 - Consultas vacías compatibles y filtros opcionales de personas; orden consecutivo de familias y productos por familia bajo bloqueo de jerarquía con auditoría de desplazamientos; detalles y estado del catálogo; búsqueda de presentaciones sin join en la paginación ORM, miniaturas y familia; sugerencia de lote sin prefijo duplicado, comprobación de disponibilidad, acción de condición con lote preseleccionado. Se conservan etiquetas históricas y las reglas de inventario.
 - Neon QA y producción: 12 presentaciones LEGADO confirmadas por entorno en transacciones independientes con bloqueos y 12 registros de auditoría por entorno. Verificación posterior 13/13 confirmadas, precios positivos, actor/fecha completos, precios y códigos preservados. Sin migraciones ni despliegue productivo.
 - Pruebas nuevas de consulta, orden y códigos; actualizar regresiones de lote. Consultar CI del nuevo SHA, sin atribuir resultados del HEAD anterior. Validación manual y CI completas pendientes antes de cualquier integración.
+
+
+## Selector de lotes y gestión de usuarios — 14/12/2026
+
+- Rama única `mantenimiento/compilacion-android-reproducible` (PR #79), base main `fe70f7e4216d0734979c40d1b17ff201ec083fdc`, HEAD previo `5010394df9792cc59b71390e8f77f7781e2f3862`, 15 commits. Excepción de límite ratificada por el propietario. Nuevo lote 16, sin otras ramas ni integración.
+- Selector compartido de lotes con ficha comercial, imagen, estado y filtro remoto por condición, fecha de vencimiento y existencias físicas; búsqueda sin join externo que interfiera con paginación TypeORM. Aplicado a gestión de condición, ambos historiales y traslado; selección directa conserva lote fijo.
+- Referencia automática de traslado basada en operacionClave, opcional y editable. Rechazo transaccional de referencias nuevas repetidas entre traslados, después de reenvío idempotente. Referencias históricas repetidas comprobadas en QA/producción; no se modifican. Motivo sigue manual y contrato compatible. No migraciones.
+- Usuarios: detalles y confirmación de activar/desactivar mediante PATCH autorizado, sin exponer contraseñas y preservando reglas de auto-desactivación y último administrador.
+- CI del HEAD anterior: API, móvil, APK, seguridad y auditoría aprobados; web Playwright 43 aprobadas y 3 fallidas (formulario catálogo, URL de sesión y altura modal móvil). No atribuir esos resultados al nuevo SHA; validar CI y pruebas manuales antes de integrar.

@@ -248,7 +248,14 @@ paths:
     get:
       tags: [ Lotes ]
       summary: Listar lotes
-      description: Requiere rol ADMINISTRADOR.
+      description: Requiere rol ADMINISTRADOR. Búsqueda por código de lote, SKU, nombre, familia o presentación. Incluye ficha comercial e imagen opcional.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: condicion, schema: { type: string, enum: [RETENIDO, LIBERADO, BLOQUEADO] } }
+        - { in: query, name: productoId, schema: { type: string, format: uuid } }
+        - { in: query, name: vigencia, schema: { type: string, enum: [vigente, vencido] } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
         '200': { description: Lista paginada }
         '400': { $ref: '#/components/responses/Error400' }
@@ -398,7 +405,7 @@ paths:
     post:
       tags: [ Movimientos ]
       summary: Registrar traslado de inventario
-      description: Requiere rol ADMINISTRADOR. Reemplazar loteId por un lote real.
+      description: Requiere rol ADMINISTRADOR. Referencia opcional y editable; una nueva referencia no puede repetirse en otro traslado, sin distinguir mayúsculas ni espacios exteriores. Los reintentos con operacionClave conservan su idempotencia. Reemplazar loteId por un lote real.
       requestBody:
         required: true
         content:

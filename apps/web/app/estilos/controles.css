@@ -698,3 +698,18 @@ body:has(.confirmacion-dialogo[open]){overflow:hidden}
 
 .selector-inventario { min-width: 0; width: 100%; flex: 1; }
 .selector-inventario input, .selector-inventario select { min-width: 0; width: 100%; max-width: 100%; }
+
+
+/* Selector compartido: productos y lotes, con estado legible sin depender del color. */
+.selector-fichas{display:grid;gap:6px;max-height:13rem;overflow:auto;overscroll-behavior:contain;min-width:0;padding:3px}
+.selector-ficha{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-width:0;background:#fff;border:1px solid #d8d3c9;border-radius:8px;padding:9px;color:inherit;cursor:pointer}
+.selector-ficha:hover,.selector-ficha:focus-visible{border-color:#b64722;outline:2px solid #b64722;outline-offset:-2px}
+.selector-ficha[aria-pressed=true]{border-color:#b64722;background:#fff3e9;box-shadow:inset 3px 0 #b64722}
+.selector-fija{cursor:default}
+.selector-ficha-texto{display:grid;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere}
+.selector-ficha-texto small{display:block;font-size:12px;line-height:1.35}
+.selector-ficha-texto .badge{justify-self:start;white-space:normal}
+.selector-codigo{font-family:ui-monospace,monospace}
+.selector-seleccion{overflow-wrap:anywhere}
+.acciones-usuario{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:700px){.selector-fichas{max-height:11rem}}

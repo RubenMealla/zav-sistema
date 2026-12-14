@@ -6,7 +6,7 @@ import {
   registrarLote,
   registrarTraslado,
 } from '../panel/acciones';
-import { SelectorInventario } from './selector-inventario';
+import { FichaInventario, SelectorInventario, type OpcionInventario } from './selector-inventario';
 import { BotonEnviar } from './interacciones';
 import { manejarInvalido, limpiarInvalido, PATRON_CODIGO_LOTE } from './validacion-formularios';
 
@@ -21,11 +21,7 @@ type ProductoOpcion = {
   imagenOriginal?: string | null;
 };
 
-type LoteOpcion = {
-  id: string;
-  codigo: string;
-  condicion: string;
-};
+type LoteOpcion = OpcionInventario & { condicion: string };
 
 function fechaHoyBolivia() {
   const partes = new Intl.DateTimeFormat('en-US', {
@@ -265,7 +261,7 @@ export function FormularioCondicionLote({ lotes, operacionClave, loteInicial }: 
         <div className="form-grid form-grid-una">
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-lote`}>Lote</label><span>Obligatorio</span></div>
-            {loteInicial ? <><input type="hidden" name="loteId" value={loteInicial.id}/><input id={`${baseId}-lote`} readOnly value={`${loteInicial.codigo} · ${loteInicial.condicion}`}/></> : <SelectorInventario tipo="lotes" iniciales={lotes} id={`${baseId}-lote`} name="loteId" />}
+            {loteInicial ? <><input type="hidden" name="loteId" value={loteInicial.id}/><input id={`${baseId}-lote`} readOnly value={`${loteInicial.codigo} · ${loteInicial.condicion}`}/><div className="selector-ficha selector-fija"><FichaInventario opcion={loteInicial} lote/></div></> : <SelectorInventario tipo="lotes" visual iniciales={lotes} id={`${baseId}-lote`} name="loteId" />}
           </div>
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-accion`}>Acción</label><span>Obligatorio</span></div>
@@ -289,6 +285,8 @@ export function FormularioCondicionLote({ lotes, operacionClave, loteInicial }: 
 
 export function FormularioTraslado({ lotes, operacionClave }: { lotes: LoteOpcion[]; operacionClave: string }) {
   const baseId = useId();
+  const sugerenciaReferencia = `TR-${operacionClave.replaceAll('-', '').toUpperCase()}`;
+  const [referencia, setReferencia] = useState(sugerenciaReferencia);
   const [origen, setOrigen] = useState('PRODUCCION_ALMACENAMIENTO');
   const [destino, setDestino] = useState('VENTA_DESPACHO');
   const ubicaciones = [
@@ -307,7 +305,7 @@ export function FormularioTraslado({ lotes, operacionClave }: { lotes: LoteOpcio
         <div className="form-grid">
           <div className="campo campo-ancho">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-lote`}>Lote a trasladar</label><span>Obligatorio</span></div>
-            <SelectorInventario tipo="lotes" iniciales={lotes} id={`${baseId}-lote`} name="loteId" />
+            <SelectorInventario tipo="lotes" visual iniciales={lotes} id={`${baseId}-lote`} name="loteId" />
           </div>
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-cantidad`}>Cantidad</label><span>Obligatorio</span></div>
@@ -340,7 +338,11 @@ export function FormularioTraslado({ lotes, operacionClave }: { lotes: LoteOpcio
         <div className="form-grid">
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-referencia`}>Referencia</label><span>Opcional</span></div>
-            <input id={`${baseId}-referencia`} name="referencia" maxLength={80} placeholder="Ej. TR-001" />
+            <div className="campo-control-compuesto">
+              <input id={`${baseId}-referencia`} name="referencia" maxLength={80} value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Ej. TR-001" />
+              <button type="button" className="boton boton-terciario boton-sugerencia" onClick={() => setReferencia(sugerenciaReferencia)}>Restaurar</button>
+            </div>
+            <CampoAyuda id={`${baseId}-referencia-ayuda`}>Referencia automática para esta operación. Puedes editarla o dejarla vacía; no se aceptará una referencia ya usada en otro traslado.</CampoAyuda>
           </div>
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-motivo`}>Motivo</label><span>Opcional</span></div>
