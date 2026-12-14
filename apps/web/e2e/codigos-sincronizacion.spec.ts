@@ -110,19 +110,33 @@ test('busca un lote por producto y condición en los dos historiales y los modal
     await filtro.getByLabel('Buscar lote o producto en todo el inventario').fill(codigo);
     await filtro.getByLabel('Filtrar por condición del lote').selectOption('RETENIDO');
     if(vista==='condiciones'){
-      await expect(filtro.getByRole('group',{name:'Selección visual de lotes'})).toHaveCount(0);
-      await filtro.getByLabel(historial,{exact:true}).selectOption(lote.id);
-      await expect(filtro.getByLabel(historial,{exact:true})).toHaveValue(lote.id);
-    }else{
-      await filtro.getByLabel('Filtrar por familia').selectOption({label:'QA selectores'});
-      const ficha=filtro.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp('L-'+codigo)});
-      await expect(ficha).toContainText('QA selectores');
+      await expect(filtro.locator('select[name="historialCondicionLoteId"]')).toHaveCount(0);
+      const control=filtro.getByRole('button',{name:historial,exact:true});
+      await control.click();
+      const ficha=filtro.getByRole('group',{name:'Opciones de lotes'}).getByRole('button',{name:new RegExp('L-'+codigo)});
+      await expect(ficha.locator('.catalogo-miniatura')).toBeVisible();
       await expect(ficha.locator('.badge-ambar')).toHaveText('RETENIDO');
       await ficha.click();
+      await expect(control).toHaveAttribute('aria-expanded','false');
+      await expect(filtro.locator('input[name="historialCondicionLoteId"]')).toHaveValue(lote.id);
+      await filtro.getByRole('button',{name:'Consultar',exact:true}).click();
+    }else{
+      await filtro.getByLabel('Filtrar por familia').selectOption({label:'QA selectores'});
+      const fila=filtro.getByRole('row').filter({hasText:'L-'+codigo});
+      await expect(fila).toContainText('QA selectores');
+      await expect(fila.locator('.badge-ambar')).toHaveText('RETENIDO');
+      await expect(fila.locator('.catalogo-miniatura')).toBeVisible();
       await expect(filtro.locator('select[name="historialLoteId"]')).toHaveCount(0);
-      await expect(filtro.locator('input[name="historialLoteId"]')).toHaveValue(lote.id);
+      const region=filtro.getByRole('region',{name:'Lotes para consultar'});
+      for(const width of [1366,390]){
+        await page.setViewportSize({width,height:800});
+        await expect(region).toBeVisible();
+        expect(await region.evaluate(el=>el.getBoundingClientRect().right<=document.documentElement.clientWidth+1)).toBeTruthy();
+        expect(await fila.evaluate(el=>el.scrollHeight<=el.clientHeight+1)).toBeTruthy();
+      }
+      await page.setViewportSize({width:1366,height:800});
+      await fila.getByRole('button',{name:'Consultar L-'+codigo,exact:true}).click();
     }
-    await filtro.getByRole('button',{name:'Consultar',exact:true}).click();
     await expect(page).toHaveURL(url=>url.searchParams.get(vista==='condiciones'?'historialCondicionLoteId':'historialLoteId')===lote.id);
     await page.getByRole('button',{name:boton,exact:true}).click();
     const modal=page.getByRole('dialog');
@@ -130,6 +144,7 @@ test('busca un lote por producto y condición en los dos historiales y los modal
     const tarjeta=modal.getByRole('group',{name:'Selección visual de lotes'}).getByRole('button',{name:new RegExp('L-'+codigo)});
     await tarjeta.click();
     await expect(tarjeta).toHaveAttribute('aria-pressed','true');
+    expect(await tarjeta.evaluate(el=>el.scrollHeight<=el.clientHeight+1)).toBeTruthy();
     await expect(modal.locator('select[name="loteId"]')).toHaveCount(0);
     if(vista==='movimientos'){
       const referencia=modal.getByLabel('Referencia',{exact:true});

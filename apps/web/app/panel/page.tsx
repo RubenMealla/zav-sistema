@@ -478,7 +478,7 @@ export default async function Panel({
                   <div><span className="eyebrow">AUDITORÍA</span><h2>Historial de condición</h2></div>
                   <form method="get" className="filtro-historial">
                     <input type="hidden" name="vista" value="condiciones" />
-                    <SelectorInventario key={parametros.historialCondicionLoteId ?? 'sin-lote'} tipo="lotes" consultar iniciales={opcionesHistorial} id="historialCondicionLoteId" name="historialCondicionLoteId" value={parametros.historialCondicionLoteId} etiqueta="Ver historial de condición" />
+                    <SelectorInventario key={parametros.historialCondicionLoteId ?? 'sin-lote'} tipo="lotes" modo="desplegable" consultar iniciales={opcionesHistorial} id="historialCondicionLoteId" name="historialCondicionLoteId" value={parametros.historialCondicionLoteId} etiqueta="Ver historial de condición" />
                   </form>
                 </div>
 
@@ -638,7 +638,7 @@ export default async function Panel({
                 <div className="historial-etiqueta"><Icono nombre="historial" tamano={19} /><span>Historial por lote</span></div>
                 <form method="get" className="filtro-historial">
                   <input type="hidden" name="vista" value="movimientos" />
-                  <SelectorInventario key={parametros.historialLoteId ?? 'sin-lote'} tipo="lotes" visual consultar iniciales={opcionesHistorial} id="historialLoteId" name="historialLoteId" value={parametros.historialLoteId} etiqueta="Ver historial del lote" />
+                  <SelectorInventario key={parametros.historialLoteId ?? 'sin-lote'} tipo="lotes" modo="tabla" consultar iniciales={opcionesHistorial} id="historialLoteId" name="historialLoteId" value={parametros.historialLoteId} etiqueta="Ver historial del lote" />
                 </form>
               </div>
 

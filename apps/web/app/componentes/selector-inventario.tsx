@@ -10,29 +10,35 @@ function claseCondicion(condicion: string) {
   return condicion === 'LIBERADO' ? 'badge badge-verde' : condicion === 'BLOQUEADO' ? 'badge badge-rojo' : 'badge badge-ambar';
 }
 
-export function FichaInventario({ opcion: p, lote }: { opcion: Opcion; lote: boolean }) {
+function MiniaturaInventario({ opcion: p }: { opcion: Opcion }) {
   const src = p.imagenId ? `/api/gestion/catalogo/imagenes/${p.imagenId}` : p.imagenOriginal?.startsWith('/') && !p.imagenOriginal.startsWith('//') ? p.imagenOriginal : null;
+  return <span className="catalogo-miniatura">{src ? <Image src={src} alt="" width={48} height={48} sizes="48px" unoptimized={src.startsWith('/api/')}/> : <Icono nombre="producto" tamano={24}/>}</span>;
+}
+
+export function FichaInventario({ opcion: p, lote, compacta = false }: { opcion: Opcion; lote: boolean; compacta?: boolean }) {
   return <>
-    <span className="catalogo-miniatura">{src ? <Image src={src} alt="" width={48} height={48} sizes="48px" unoptimized={src.startsWith('/api/')}/> : <Icono nombre="producto" tamano={24}/>}</span>
+    <MiniaturaInventario opcion={p}/>
     <span className="selector-ficha-texto">
       <strong>{p.nombre ?? (lote ? 'Lote' : p.codigo)}</strong>
       <small>{[p.familia, p.presentacion, p.codigoProducto].filter(Boolean).join(' · ')}</small>
       <small className="selector-codigo">{lote ? 'Lote: ' : 'SKU: '}{p.codigo}</small>
       {lote && p.venceEl && <small>Vence: {p.venceEl}{p.vigente === false ? ' · Vencido' : ''}</small>}
-      {lote && p.existencias && <small>{p.existencias.length ? p.existencias.map(e => `${e.nombre ?? e.codigo}: ${e.cantidad_fisica} fís.`).join(' · ') : 'Sin existencias'}</small>}
+      {lote && !compacta && p.existencias && <small>{p.existencias.length ? p.existencias.map(e => `${e.nombre ?? e.codigo}: ${e.cantidad_fisica} fís.`).join(' · ') : 'Sin existencias'}</small>}
       {lote && p.condicion && <span className={claseCondicion(p.condicion)}>{p.condicion}</span>}
     </span>
   </>;
 }
 
 type ReferenciaCatalogo = { id: string; nombre: string; familiaId?: string };
-/** Un solo control de selección: tarjetas o select compacto, nunca ambos. */
-export function SelectorInventario({ tipo, iniciales, id, name, value, onChange, etiqueta, required = true, visual = false, consultar = false }: {
+/** Un control por contexto: tarjetas, tabla de consulta o desplegable visual. */
+export function SelectorInventario({ tipo, iniciales, id, name, value, onChange, etiqueta, required = true, visual = false, consultar = false, modo }: {
   tipo: 'productos' | 'lotes'; iniciales: Opcion[]; id: string; name: string;
   value?: string; etiqueta?: string; onChange?: (id: string, opcion?: Opcion) => void;
-  required?: boolean; visual?: boolean; consultar?: boolean;
+  required?: boolean; visual?: boolean; consultar?: boolean; modo?: 'tabla' | 'desplegable';
 }) {
   const busquedaId = useId();
+  const filtrosCatalogo = visual || modo === 'tabla';
+  const [abierto, setAbierto] = useState(false);
   const [q,setQ] = useState('');
   const [condicion,setCondicion] = useState('');
   const [familia,setFamilia] = useState('');
@@ -57,13 +63,13 @@ export function SelectorInventario({ tipo, iniciales, id, name, value, onChange,
     setSeleccion(nuevo);setElegida(opcion);onChange?.(nuevo,opcion);
   }
   useEffect(()=>{
-    if(!visual)return;
+    if(!filtrosCatalogo)return;
     let vigente=true;
     Promise.all([todasLasPaginas<ReferenciaCatalogo>('catalogo/familias'),tipo==='lotes'?todasLasPaginas<ReferenciaCatalogo>('catalogo/productos'):Promise.resolve([])])
       .then(([f,p])=>{if(vigente){setFamilias(f);setComerciales(p);setErrorFiltros('')}})
       .catch(()=>{if(vigente)setErrorFiltros('No se cargaron los filtros de catálogo. Puedes buscar por texto.');});
     return ()=>{vigente=false;};
-  },[tipo,visual]);
+  },[tipo,filtrosCatalogo]);
   useEffect(()=>{
     const abortar=new AbortController();
     const t=setTimeout(async()=>{
@@ -73,7 +79,7 @@ export function SelectorInventario({ tipo, iniciales, id, name, value, onChange,
         if(tipo==='lotes'&&condicion)parametros.set('condicion',condicion);
         if(familia)parametros.set('familiaId',familia);
         if(comercial)parametros.set('productoComercialId',comercial);
-        if(tipo==='lotes'&&visual)parametros.set('orden','fefo');
+        if(tipo==='lotes'&&filtrosCatalogo)parametros.set('orden','fefo');
         const r=await fetch('/api/gestion/'+tipo+'?'+parametros,{cache:'no-store',signal:abortar.signal});
         if(!r.ok)throw new Error('No se pudo buscar (HTTP '+r.status+').');
         const datos=await r.json() as {items:Opcion[];total:number};
@@ -81,17 +87,39 @@ export function SelectorInventario({ tipo, iniciales, id, name, value, onChange,
       }catch(e){if(!abortar.signal.aborted)setResultado({clave,items:[],total:0,error:e instanceof Error?e.message:'No se pudo buscar.'});}
     },200);
     return ()=>{clearTimeout(t);abortar.abort();};
-  },[clave,q,condicion,familia,comercial,pagina,tipo,visual]);
+  },[clave,q,condicion,familia,comercial,pagina,tipo,filtrosCatalogo]);
   return <div className={`campo selector-inventario ${visual?'selector-visual':'selector-compacto'}`}>
     <div className="selector-filtros">
       <input id={busquedaId} aria-label={tipo==='productos'?'Buscar presentación en todo el catálogo':'Buscar lote o producto en todo el inventario'} type="search" onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}} placeholder={tipo==='lotes'?'Buscar lote, producto, SKU o familia':'Buscar por nombre o código'} maxLength={100} value={q} onChange={e=>{setQ(e.target.value);setPagina(1)}}/>
-      {visual && <select aria-label="Filtrar por familia" value={familia} onChange={e=>{setFamilia(e.target.value);setComercial('');setPagina(1)}}><option value="">Todas las familias</option>{familias.map(f=><option key={f.id} value={f.id}>{f.nombre}</option>)}</select>}
-      {visual&&tipo==='lotes'&&<select aria-label="Filtrar por producto comercial" value={comercial} onChange={e=>{setComercial(e.target.value);setPagina(1)}}><option value="">Todos los productos</option>{comerciales.filter(p=>!familia||p.familiaId===familia).map(p=><option key={p.id} value={p.id}>{p.nombre}</option>)}</select>}
+      {filtrosCatalogo && <select aria-label="Filtrar por familia" value={familia} onChange={e=>{setFamilia(e.target.value);setComercial('');setPagina(1)}}><option value="">Todas las familias</option>{familias.map(f=><option key={f.id} value={f.id}>{f.nombre}</option>)}</select>}
+      {filtrosCatalogo&&tipo==='lotes'&&<select aria-label="Filtrar por producto comercial" value={comercial} onChange={e=>{setComercial(e.target.value);setPagina(1)}}><option value="">Todos los productos</option>{comerciales.filter(p=>!familia||p.familiaId===familia).map(p=><option key={p.id} value={p.id}>{p.nombre}</option>)}</select>}
       {tipo==='lotes'&&<select aria-label="Filtrar por condición del lote" value={condicion} onChange={e=>{setCondicion(e.target.value);setPagina(1)}}><option value="">Todas las condiciones</option><option value="LIBERADO">Liberados</option><option value="RETENIDO">Retenidos</option><option value="BLOQUEADO">Bloqueados</option></select>}
       {consultar&&visual&&<button type="submit" className="boton boton-secundario" disabled={!valor}>Consultar</button>}
     </div>
     {errorFiltros&&<small role="status">{errorFiltros}</small>}
-    {visual ? <>
+    {modo === 'tabla' ? <div className="selector-tabla-contenedor" role="region" aria-label="Lotes para consultar" tabIndex={0}>
+      <table className="selector-tabla">
+        <thead><tr><th scope="col">Producto y lote</th><th scope="col">Vencimiento</th><th scope="col">Condición</th><th scope="col">Acción</th></tr></thead>
+        <tbody>{visibles.map(p=><tr key={p.id} className={p.id===valor?'selector-fila-activa':undefined}>
+          <td><div className="selector-tabla-producto"><MiniaturaInventario opcion={p}/><div><strong>{p.nombre??p.codigo}</strong><small>{[p.familia,p.presentacion].filter(Boolean).join(' · ')}</small><small className="selector-codigo">{p.codigo}</small>{fuera&&p.id===valor&&<small>Selección fuera del filtro</small>}</div></div></td>
+          <td>{p.venceEl??'—'}{p.vigente===false&&<small className="selector-vencido">Vencido</small>}</td>
+          <td>{p.condicion&&<span className={claseCondicion(p.condicion)}>{p.condicion}</span>}</td>
+          <td><button type="submit" name={name} value={p.id} className="boton boton-secundario" aria-label={'Consultar '+p.codigo}>Consultar</button></td>
+        </tr>)}</tbody>
+      </table>
+    </div> : modo === 'desplegable' ? <div className="selector-desplegable" onKeyDown={e=>{if(e.key==='Escape'&&abierto){setAbierto(false);document.getElementById(id)?.focus();e.stopPropagation();}}}>
+      <input type="hidden" name={name} value={valor}/>
+      <div className="selector-consulta-visual">
+        <button type="button" id={id} className="selector-ficha selector-catalogo-actual" aria-label={etiqueta??'Seleccionar lote'} aria-expanded={abierto} aria-controls={abierto?id+'-opciones':undefined} onClick={()=>setAbierto(a=>!a)}>
+          {seleccionada?<FichaInventario opcion={seleccionada} lote compacta/>:<span>Selecciona un lote</span>}<span aria-hidden="true">▾</span>
+        </button>
+        {consultar&&<button type="submit" className="boton boton-secundario" disabled={!valor}>Consultar</button>}
+      </div>
+      {abierto&&<div className="selector-opciones-compactas" role="group" aria-label="Opciones de lotes" id={id+'-opciones'}>
+        {visibles.map(p=><button type="button" key={p.id} aria-pressed={p.id===valor} className="selector-ficha" onClick={()=>{elegir(p.id);setAbierto(false);document.getElementById(id)?.focus();}}><FichaInventario opcion={p} lote compacta/>{fuera&&p.id===valor&&<small>Fuera del filtro</small>}</button>)}
+        {!buscando&&visibles.length===0&&<small>No hay lotes para seleccionar.</small>}
+      </div>}
+    </div> : visual ? <>
       <input type="hidden" name={name} value={valor}/>
       <div id={id} className="selector-fichas" role="group" aria-label={tipo==='lotes'?'Selección visual de lotes':'Selección visual de presentaciones'}>
         {visibles.map(p=><button type="button" key={p.id} data-id={p.id} aria-pressed={valor===p.id} className="selector-ficha" onClick={()=>elegir(p.id)}><FichaInventario opcion={p} lote={tipo==='lotes'}/>{fuera&&p.id===valor&&<small>Fuera del filtro</small>}</button>)}

@@ -617,6 +617,7 @@ function Editor({
               Precio (Bs)
               <input
                 name="precioBob"
+                aria-label="Precio (Bs)"
                 type="number"
                 inputMode="decimal"
                 min={estadoPrecio === 'VALIDADO' && (!item || Number(item.precioBob) > 0 || item.validacionComercial !== 'VALIDADO') ? "0.01" : "0"}
