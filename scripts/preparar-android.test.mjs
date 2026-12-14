@@ -45,6 +45,8 @@ test('solo admite los instaladores fijados en el lockfile', () => {
   const argon = {name:'argon2',version:'0.45.1',scripts:{install:'cross-env ZERO_AR_DATE=1 node-gyp-build'}};
   const gyp = {name:'node-gyp-build',version:'4.8.4',bin:{'node-gyp-build-test':'build-test.js'}};
   assert.doesNotThrow(() => validarInstaladorArgon2(argon,gyp));
+  assert.doesNotThrow(() => validarInstaladorArgon2(argon, {...gyp, bin: {'node-gyp-build-test':'./build-test.js'}}));
+  assert.throws(() => validarInstaladorArgon2(argon, {...gyp, bin: {'node-gyp-build-test':'../build-test.js'}}));
   assert.throws(() => validarInstaladorArgon2({...argon,version:'0.45.2'},gyp));
   assert.throws(() => validarInstaladorArgon2(argon,{...gyp,bin:{'node-gyp-build-test':'otro.js'}}));
 });

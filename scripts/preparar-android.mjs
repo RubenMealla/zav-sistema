@@ -59,7 +59,7 @@ export function validarInstaladorArgon2(argon, gyp) {
       argon.scripts?.install !== 'cross-env ZERO_AR_DATE=1 node-gyp-build' ||
       argon.scripts?.preinstall || argon.scripts?.postinstall ||
       gyp.name !== 'node-gyp-build' || gyp.version !== '4.8.4' ||
-      gyp.bin?.['node-gyp-build-test'] !== 'build-test.js') {
+      !['build-test.js', './build-test.js'].includes(gyp.bin?.['node-gyp-build-test'])) {
     throw new Error('Cambió el instalador fijado de Argon2; revisar el procedimiento Windows.');
   }
 }
