@@ -161,12 +161,11 @@ export function consultaTexto(
   if (valor === undefined) return undefined;
   if (
     typeof valor !== 'string' ||
-    valor.trim().length === 0 ||
     valor.trim().length > maximo
   ) {
     throw new BadRequestException(`${campo} no es valido.`);
   }
-  return valor.trim();
+  return valor.trim() || undefined;
 }
 
 export function activoFiltro(valor: unknown): boolean | undefined {

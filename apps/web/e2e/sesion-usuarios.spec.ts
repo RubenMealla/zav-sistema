@@ -23,6 +23,16 @@ test('usuarios y clientes: permisos, cambio de contraseña y revocación',async(
   const r=await login(process.env.QA_ADMIN_IDENTIFICADOR!,process.env.QA_ADMIN_PASSWORD!);
   expect(r.status()).toBe(200);
   const admin={Authorization:'Bearer '+(await r.json()).accessToken};
+  for (const ruta of ['admin/usuarios','clientes']) {
+    const base = api+'/'+ruta+'?activo=todos&page=1&limit=20';
+    const normal = await request.get(base,{headers:admin});
+    expect(normal.status()).toBe(200);
+    for (const q of ['','%20%20']) {
+      const vacia = await request.get(base+'&q='+q,{headers:admin});
+      expect(vacia.status()).toBe(200);
+      expect(await vacia.json()).toEqual(await normal.json());
+    }
+  }
   const identificador='ensayo.'+randomUUID(), anterior=randomUUID(), nueva=randomUUID();
   const creado=await request.post(api+'/admin/usuarios',{headers:admin,data:{nombre:'Vendedor de ensayo',identificador,contrasena:anterior,rol:'VENDEDOR'}});
   expect(creado.status()).toBe(201);

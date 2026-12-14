@@ -51,6 +51,8 @@ describe('Códigos sugeridos, unicidad y compatibilidad', () => {
     const lote = await api().get(`/api/v1/codigos/lote?productoId=${guardada.id}&elaboradoEl=2026-01-01`).set(auth()).expect(200);
     expect(lote.body.codigo).toBe(`TJ-ZAV-${body.codigo}-20260101-01`);
     await api().post('/api/v1/lotes').set(auth()).send({ operacionClave: randomUUID(), productoId: guardada.id, codigo: lote.body.codigo, elaboradoEl: '2026-01-01', venceEl: '2099-01-01', cantidadInicial: 1, ubicacionCodigo: 'PRODUCCION_ALMACENAMIENTO' }).expect(201);
+    expect((await api().get(`/api/v1/codigos/lote?codigo=${lote.body.codigo}`).set(auth()).expect(200)).body.disponible).toBe(false);
+    expect((await api().get('/api/v1/codigos/lote?codigo=LOTE-DISPONIBLE-QA').set(auth()).expect(200)).body.disponible).toBe(true);
     const otro = await api().get(`/api/v1/codigos/lote?productoId=${guardada.id}&elaboradoEl=2026-01-01`).set(auth()).expect(200);
     expect(otro.body.codigo).toBe(`TJ-ZAV-${body.codigo}-20260101-02`);
     await api().patch(`/api/v1/catalogo/presentaciones/${guardada.id}`).set(auth()).send({ activo: false }).expect(200);

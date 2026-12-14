@@ -152,9 +152,9 @@ test('permite gestionar inventario desde módulos, modales y notificaciones', as
   await expect(filaLoteTrasladado.getByText('5', { exact: true })).toBeVisible();
 
   await modulos.getByRole('link', { name: 'Condiciones', exact: true }).click();
-  await page.getByRole('button', { name: 'Gestionar condición' }).click();
+  await page.locator('.condicion-fila').filter({ hasText: loteCodigo }).getByRole('button', { name: 'Gestionar este lote' }).click();
   const modalCondicion = page.getByRole('dialog');
-  await modalCondicion.locator('select[name="loteId"]').selectOption({ label: `${loteCodigo} · RETENIDO` });
+  await expect(modalCondicion.getByLabel('Lote', { exact: true })).toHaveValue(`${loteCodigo} · RETENIDO`);
   await modalCondicion.locator('select[name="accion"]').selectOption('liberar');
   await modalCondicion.locator('input[name="motivo"]').fill('QA UI: revisión completada');
   await modalCondicion.getByRole('button', { name: 'Guardar condición' }).click();

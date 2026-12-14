@@ -86,9 +86,9 @@ export class ProductosService {
     ]);
     const q = consultaTexto(consulta.q, 'q', 100);
     const activo = activoFiltro(consulta.activo);
-    const qb = this.productos.createQueryBuilder('p').leftJoin('producto_comercial', 'pc', 'pc.id=p.producto_comercial_id');
+    const qb = this.productos.createQueryBuilder('p');
     if (q)
-      qb.andWhere('(pc.nombre ILIKE :q OR p.nombre ILIKE :q OR p.codigo ILIKE :q OR p.presentacion ILIKE :q)', { q: `%${q}%` });
+      qb.andWhere('(p.nombre ILIKE :q OR p.codigo ILIKE :q OR p.presentacion ILIKE :q OR p.familia ILIKE :q OR EXISTS (SELECT 1 FROM producto_comercial pc JOIN familia f ON f.id=pc.familia_id WHERE pc.id=p.producto_comercial_id AND (pc.nombre ILIKE :q OR f.nombre ILIKE :q)))', { q: `%${q}%` });
     if (activo !== undefined) qb.andWhere('p.activo = :activo', { activo });
     const [items, total] = await qb
       .orderBy('p.creado_en', 'DESC')
@@ -108,8 +108,8 @@ export class ProductosService {
 
   private async nombresVigentes(items: ProductoEntity[]) {
     if (!items.length) return items;
-    const nombres = await this.productos.manager.query<{ id: string; nombre: string; familia: string }[]>(
-      `SELECT p.id, pc.nombre, f.nombre AS familia FROM producto p JOIN producto_comercial pc ON pc.id=p.producto_comercial_id JOIN familia f ON f.id=pc.familia_id WHERE p.id=ANY($1::uuid[])`, [items.map(p => p.id)]);
+    const nombres = await this.productos.manager.query<{ id: string; nombre: string; familia: string; imagenId: string | null; imagenOriginal: string | null }[]>(
+      `SELECT p.id, pc.nombre, f.nombre AS familia, CASE WHEN pc.imagen_id IS NOT NULL OR pc.imagen_original IS NOT NULL THEN pc.imagen_id ELSE f.imagen_id END AS "imagenId", CASE WHEN pc.imagen_id IS NOT NULL OR pc.imagen_original IS NOT NULL THEN pc.imagen_original ELSE f.imagen_original END AS "imagenOriginal" FROM producto p JOIN producto_comercial pc ON pc.id=p.producto_comercial_id JOIN familia f ON f.id=pc.familia_id WHERE p.id=ANY($1::uuid[])`, [items.map(p => p.id)]);
     const porId = new Map(nombres.map(p => [p.id, p]));
     return items.map(p => Object.assign(p, porId.get(p.id)));
   }

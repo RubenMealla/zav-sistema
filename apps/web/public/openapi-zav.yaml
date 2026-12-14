@@ -56,11 +56,12 @@ paths:
   /api/v1/codigos/lote:
     get:
       tags: [ Lotes ]
-      summary: Sugerir código interno editable de lote (Administrador)
-      description: Propuesta TJ-ZAV-SKU-AAAAMMDD-NN. La fecha debe ser real y no futura en Bolivia. Debe coincidir con la etiqueta física; nunca se cambia al guardar sin intervención del usuario.
+      summary: Sugerir o comprobar código interno de lote (Administrador)
+      description: Usa productoId y elaboradoEl para sugerir TJ-ZAV-SKU-AAAAMMDD-NN sin repetir el prefijo ZAV, o solo codigo para comprobar disponibilidad. La sugerencia no reserva el código. La fecha debe ser real y no futura en Bolivia; el código debe coincidir con la etiqueta física.
       parameters:
-        - { in: query, name: productoId, required: true, schema: { type: string, format: uuid } }
-        - { in: query, name: elaboradoEl, required: true, schema: { type: string, format: date } }
+        - { in: query, name: productoId, schema: { type: string, format: uuid } }
+        - { in: query, name: elaboradoEl, schema: { type: string, format: date } }
+        - { in: query, name: codigo, schema: { type: string, minLength: 2, maxLength: 60 } }
       responses:
         '200':
           description: Código de lote editable
@@ -68,10 +69,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [codigo, convencion]
+                required: [codigo]
                 properties:
                   codigo: {type: string, maxLength: 60, example: TJ-ZAV-SAL-001-20260101-01}
                   convencion: {type: string, enum: [interna-editable]}
+                  disponible: {type: boolean, description: Solo en la consulta por código}
         '400': { $ref: '#/components/responses/Error400' }
         '401': { $ref: '#/components/responses/Error401' }
         '403': { $ref: '#/components/responses/Error403' }
@@ -150,6 +152,7 @@ paths:
     get:
       tags: [ Productos ]
       summary: Listar productos
+      description: Búsqueda por código, nombre, familia o presentación. Los resultados incluyen nombres vigentes e imagenId e imagenOriginal opcionales del catálogo.
       parameters:
         - { in: query, name: q, example: jamon, schema: { type: string } }
         - { in: query, name: activo, example: true, schema: { type: boolean } }

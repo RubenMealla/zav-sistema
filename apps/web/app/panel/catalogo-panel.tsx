@@ -52,6 +52,8 @@ export function CatalogoPanel() {
   const [total, setTotal] = useState(0);
   const [activo, setActivo] = useState("todos");
   const [edicion, setEdicion] = useState<Item | null | undefined>();
+  const [detalle, setDetalle] = useState<Item>();
+  const [estadoObjetivo, setEstadoObjetivo] = useState<Item>();
   const [familiaFiltro, setFamiliaFiltro] = useState("");
   const [publicado, setPublicado] = useState("");
   const [error, setError] = useState("");
@@ -61,6 +63,19 @@ export function CatalogoPanel() {
   const revision = useRef(0);
   const [referencias, setReferencias] = useState(0);
   const [referenciasListas, setReferenciasListas] = useState(false);
+  async function cambiarEstado(item: Item) {
+    setError(""); setMensaje("");
+    try {
+      await gestion(`catalogo/${grupo}/${item.id}`, "PATCH", { activo: !item.activo });
+      setEstadoObjetivo(undefined);
+      setMensaje(item.activo ? "Registro desactivado." : "Registro activado.");
+      setReferencias(n => n + 1);
+      void cargar();
+    } catch (e) {
+      setError(mensajeError(e)); setAvisoId(id => id + 1);
+      throw e;
+    }
+  }
   function abrirEditor(item: Item | null) {
     setMensaje("");
     setError("");
@@ -134,7 +149,7 @@ export function CatalogoPanel() {
       revision.current += 1;
     };
   }, [cargar]);
-  useActualizacionVisible(async () => { await cargar(true); setReferencias(r => r + 1); }, cargando || edicion !== undefined);
+  useActualizacionVisible(async () => { await cargar(true); setReferencias(r => r + 1); }, cargando || edicion !== undefined || detalle !== undefined || estadoObjetivo !== undefined);
   return (
     <section className="gestion-modulo">
       <nav className="gestion-tabs" aria-label="Catálogo">
@@ -251,6 +266,33 @@ export function CatalogoPanel() {
           />
         </Ventana>
       )}
+      {detalle && <Ventana titulo="Detalles del catálogo" etiqueta="CATÁLOGO" cerrar={() => setDetalle(undefined)}>
+        <div className="catalogo-celda"><Miniatura familia={grupo === "familias"} item={grupo === "presentaciones" ? productos.find(p => p.id === detalle.productoComercialId) : detalle}/><strong>{detalle.nombreComercial ?? detalle.nombre}</strong></div>
+        <dl className="detalle-grid">
+          <div><dt>Estado</dt><dd>{detalle.activo ? "Activo" : "Inactivo"}</dd></div>
+          {grupo !== "familias" && <div><dt>Familia</dt><dd>{familias.find(f => f.id === (detalle.familiaId ?? productos.find(p => p.id === detalle.productoComercialId)?.familiaId))?.nombre ?? "—"}</dd></div>}
+          {grupo === "presentaciones" ? <>
+            <div><dt>Código SKU</dt><dd>{detalle.codigo}</dd></div>
+            <div><dt>Presentación</dt><dd>{detalle.presentacion}</dd></div>
+            <div><dt>Empaque</dt><dd>{detalle.tipoEmpaque}</dd></div>
+            <div><dt>Peso</dt><dd>{detalle.pesoGramos} g</dd></div>
+            <div><dt>Precio</dt><dd>Bs {detalle.precioBob}</dd></div>
+            <div><dt>Validación comercial</dt><dd>{detalle.validacionComercial === "VALIDADO" ? "Datos confirmados" : "Pendiente de confirmación"}</dd></div>
+          </> : <>
+            <div><dt>Orden</dt><dd>{detalle.orden}</dd></div>
+            <div><dt>Publicación</dt><dd>{detalle.publicado ? "Visible en web" : "Oculto"}</dd></div>
+            <div className="detalle-ancho"><dt>Descripción</dt><dd>{detalle.descripcion || "—"}</dd></div>
+            {grupo === "productos" && <div className="detalle-ancho"><dt>Características</dt><dd>{detalle.caracteristicas || "—"}</dd></div>}
+          </>}
+        </dl>
+      </Ventana>}
+      {estadoObjetivo && <Ventana titulo={estadoObjetivo.activo ? "Desactivar registro" : "Activar registro"} etiqueta="CATÁLOGO" cerrar={() => setEstadoObjetivo(undefined)}>
+        <form action={async () => { try { await cambiarEstado(estadoObjetivo); } catch { /* El error se muestra sin cerrar la ventana. */ } }}>
+          <p>{estadoObjetivo.activo ? "Desactivar" : "Activar"} <strong>{estadoObjetivo.nombreComercial ?? estadoObjetivo.nombre}</strong>{estadoObjetivo.codigo ? ` · ${estadoObjetivo.codigo}` : ""}. Se conservarán el historial y la configuración de publicación.</p>
+          {error && <p role="alert">{error}</p>}
+          <div className="modal-acciones"><button type="button" className="boton boton-terciario" onClick={() => setEstadoObjetivo(undefined)}>Cancelar</button><BotonEnviar>{estadoObjetivo.activo ? "Confirmar desactivación" : "Confirmar activación"}</BotonEnviar></div>
+        </form>
+      </Ventana>}
       <div className="gestion-tabla" aria-busy={cargando}>
         <table>
           <thead>
@@ -343,6 +385,8 @@ export function CatalogoPanel() {
                     )}
                   </td>
                   <td>
+                    <button type="button" className="boton boton-terciario" disabled={cargando} onClick={() => setDetalle(i)}>Detalles</button>
+                    <button type="button" className="boton boton-terciario" disabled={cargando} onClick={() => { setError(""); setEstadoObjetivo(i); }}>{i.activo ? "Desactivar" : "Activar"}</button>
                     <button
                       className="boton boton-secundario"
                       disabled={cargando}
@@ -439,8 +483,14 @@ function Editor({
   const [error, setError] = useState("");
   const [avisoId, setAvisoId] = useState(0);
   const [estadoPrecio, setEstadoPrecio] = useState(item?.validacionComercial ?? 'PROVISIONAL');
-  const ordenes = (grupo === 'familias' ? familias : productos.filter(p => p.familiaId === familiaId)).filter(p => p.id !== item?.id).sort((a,b) => (a.orden ?? 0)-(b.orden ?? 0) || a.nombre.localeCompare(b.nombre,'es'));
-  const ordenSugerido = Math.min(100000, ordenes.reduce((max,p)=>Math.max(max,p.orden ?? 0),-1)+1);
+  const [ordenElegido, setOrdenElegido] = useState<number | null>(null);
+  const grupoOrden = grupo === 'familias' ? familias : productos.filter(p => p.familiaId === familiaId);
+  const ordenes = grupoOrden.filter(p => p.id !== item?.id);
+  const ordenSugerido = ordenes.length + 1;
+  const posicionActual = grupoOrden.findIndex(p => p.id === item?.id) + 1;
+  const orden = ordenElegido ?? (posicionActual || ordenSugerido);
+  const ordenProyectado = [...ordenes];
+  ordenProyectado.splice(Math.max(0, Math.min(ordenes.length, orden - 1)), 0, { id: item?.id ?? 'nuevo', nombre: item?.nombre ?? 'Nuevo registro', activo: item?.activo ?? true, publicado: item?.publicado ?? true });
   async function guardar(form: FormData) {
     if (subiendo) return;
     setAvisoId(id => id + 1);
@@ -517,6 +567,7 @@ function Editor({
               onChange={(e) => {
                 setFamiliaId(e.target.value);
                 setProductoId("");
+                setOrdenElegido(null);
               }}
             >
               <option value="">Seleccionar familia</option>
@@ -662,16 +713,16 @@ function Editor({
               <input
                 name="orden"
                 type="number"
-                min="0"
-                max="100000"
-                key={grupo === "productos" ? familiaId : "familias"}
-                defaultValue={item?.orden ?? ordenSugerido}
+                min="1"
+                max={ordenSugerido}
+                value={orden}
+                onChange={e => setOrdenElegido(e.target.value === "" ? null : Number(e.target.value))}
                 step="1"
                 required
               />
-              <small>Los números menores aparecen primero. Nuevo sugerido: {ordenSugerido}.</small>
-              <div className="tabla-contenedor" style={{maxHeight: "10rem", overflowY:"auto"}} aria-label="Orden actual">
-                {ordenes.length ? ordenes.map(p => <div key={p.id}>{p.orden ?? 0} · {p.nombre}{p.publicado ? "" : " (oculto)"}</div>) : <small>No hay otros registros en este grupo.</small>}
+              <small>Al insertar o mover un registro, los demás se desplazan. Última posición: {ordenSugerido}.</small>
+              <div className="tabla-contenedor" style={{maxHeight: "10rem", overflowY:"auto"}} aria-label="Orden resultante">
+                {ordenProyectado.map((p, indice) => <div key={p.id}>{indice + 1} · {p.id === (item?.id ?? "nuevo") ? <strong>{p.nombre} (seleccionado)</strong> : p.nombre}{p.publicado ? "" : " (oculto)"}</div>)}
               </div>
             </label>
             <SelectorImagen

@@ -455,6 +455,9 @@ export default async function Panel({
                       <div><strong>{lote.codigo}</strong><span>Vence {lote.venceEl}</span></div>
                       <div className="condicion-fila-acciones">
                         <span className={condicionClase(lote.condicion)}>{lote.condicion}</span>
+                        <Modal boton="Gestionar este lote" titulo="Cambiar condición del lote" descripcion="La decisión quedará registrada con usuario, fecha y motivo." variante="secundaria">
+                          <FormularioCondicionLote lotes={[lote]} loteInicial={lote} operacionClave={randomUUID()} />
+                        </Modal>
                         <Modal boton="Detalles" titulo="Detalle de condición" etiqueta="LOTE" variante="terciaria" icono="historial">
                           <dl className="detalle-grid">
                             <div><dt>Lote</dt><dd><span className="codigo">{lote.codigo}</span></dd></div>

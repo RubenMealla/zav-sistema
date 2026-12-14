@@ -41,7 +41,10 @@ test('sugiere SKU, preserva el código físico de lote y busca presentaciones cr
   const producto = await posterior.json();
   await modal.getByLabel('Buscar presentación en todo el catálogo').fill(`${codigo} posterior`);
   await expect(modal.getByLabel('Producto', { exact: true }).getByRole('option', { name: /posterior/ })).toHaveCount(1);
-  await modal.getByLabel('Producto', { exact: true }).selectOption(producto.id);
+  const tarjeta = modal.getByRole('group', { name: 'Selección visual de presentaciones' }).getByRole('button', { name: /posterior/ });
+  await expect(tarjeta).toContainText('Salchichas');
+  await tarjeta.click();
+  await expect(modal.getByLabel('Producto', { exact: true })).toHaveValue(producto.id);
   await expect(modal.getByLabel('Código de lote')).toHaveValue(new RegExp(`^TJ-ZAV-${codigo}-DOS-\\d{8}-01$`));
   await modal.getByLabel('Código de lote').fill('ETIQUETA-FISICA-123');
   await modal.getByLabel('Fecha de elaboración').fill('2026-01-01');

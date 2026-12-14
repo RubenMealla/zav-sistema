@@ -16,7 +16,7 @@ export function PersonasPanel({modo,actor}:{modo:'usuarios'|'clientes';actor:str
   useEffect(()=>{
     let vigente=true;
     const t=window.setTimeout(async()=>{
-      try { const datos=await gestion<{items:Persona[];total:number}>(`${ruta}?activo=${activo}&page=${page}&limit=20&q=${encodeURIComponent(q.trim())}`); if(vigente){setResultado(datos);setError('');} }
+      try { const parametros = new URLSearchParams({ activo, page: String(page), limit: '20' }); if (q.trim()) parametros.set('q', q.trim()); const datos=await gestion<{items:Persona[];total:number}>(`${ruta}?${parametros}`); if(vigente){setResultado(datos);setError('');} }
       catch(e){if(vigente){setResultado(null);setError(mensajeError(e));}}
     },200);
     return ()=>{vigente=false;clearTimeout(t);};

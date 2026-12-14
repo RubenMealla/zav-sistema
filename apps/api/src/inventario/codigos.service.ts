@@ -57,14 +57,21 @@ export class CodigosService {
   }
 
   async lote(entrada: Record<string, unknown>) {
-    const q = objeto(entrada, ['productoId', 'elaboradoEl']);
+    const q = objeto(entrada, ['productoId', 'elaboradoEl', 'codigo']);
+    if (q.codigo !== undefined) {
+      if (q.productoId !== undefined || q.elaboradoEl !== undefined) throw new BadRequestException('Consulta solo un código o una sugerencia.');
+      const clave = codigo(q.codigo, 'codigo', 60);
+      const [fila] = await this.db.query<{usado:boolean}[]>('SELECT EXISTS(SELECT 1 FROM lote WHERE upper(codigo)=upper($1)) AS usado',[clave]);
+      return { codigo: clave, disponible: !fila.usado };
+    }
     const id = uuid(q.productoId, 'productoId');
     const fecha = fechaIso(q.elaboradoEl, 'elaboradoEl');
     if (fecha > fechaHoyBolivia()) throw new BadRequestException('La elaboración no puede ser futura.');
     const [producto] = await this.db.query<{ codigo: string; activo: boolean }[]>('SELECT codigo, activo FROM producto WHERE id=$1', [id]);
     if (!producto) throw new NotFoundException('La presentación no existe.');
     if (!producto.activo) throw new ConflictException('La presentación está inactiva.');
-    const base = `TJ-ZAV-${producto.codigo.toUpperCase()}-${fecha.replaceAll('-', '')}`;
+    const sku = producto.codigo.toUpperCase().replace(/^(?:TJ-)?(?:ZAV-)+/, '');
+    const base = `TJ-ZAV-${sku}-${fecha.replaceAll('-', '')}`;
     return { codigo: await this.siguiente('lote', base, 2, 60), convencion: 'interna-editable' };
   }
 }

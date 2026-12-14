@@ -116,3 +116,11 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 ### Candidata de ensayo 1.2.0-rc.1 / build 10111
 
 - Se alinea versión de cuatro manifiestos, Expo y ambos OpenAPI; no es una publicación estable. Se adaptan pruebas Playwright a controles select y numéricos y se agregan casos de sesión/usuarios para PostgreSQL aislado de CI. Resultados dirigidos: 10 API y 1 móvil aprobadas, TypeScript de las tres aplicaciones aprobado. Validación integral de CI y APK oficial pendiente. El propietario autorizó superar diez commits solo en esta rama; no hay autorización expresa de merge ni release estable. Producción conserva 1.1.1/10110.
+
+
+## Correcciones de prueba manual — 14 de diciembre de 2026
+
+- Rama única `mantenimiento/compilacion-android-reproducible`, PR #79 en borrador; base main `fe70f7e4216d0734979c40d1b17ff201ec083fdc`, HEAD previo `184293922f504f44d79e7dade8c0ef4686d27f61`. El propietario autoriza expresamente superar el límite de commits en esta rama. Lote 15; no se crean ramas ni se modifica main.
+- Consultas vacías compatibles y filtros opcionales de personas; orden consecutivo de familias y productos por familia bajo bloqueo de jerarquía con auditoría de desplazamientos; detalles y estado del catálogo; búsqueda de presentaciones sin join en la paginación ORM, miniaturas y familia; sugerencia de lote sin prefijo duplicado, comprobación de disponibilidad, acción de condición con lote preseleccionado. Se conservan etiquetas históricas y las reglas de inventario.
+- Neon QA y producción: 12 presentaciones LEGADO confirmadas por entorno en transacciones independientes con bloqueos y 12 registros de auditoría por entorno. Verificación posterior 13/13 confirmadas, precios positivos, actor/fecha completos, precios y códigos preservados. Sin migraciones ni despliegue productivo.
+- Pruebas nuevas de consulta, orden y códigos; actualizar regresiones de lote. Consultar CI del nuevo SHA, sin atribuir resultados del HEAD anterior. Validación manual y CI completas pendientes antes de cualquier integración.

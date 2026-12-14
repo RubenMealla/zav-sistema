@@ -15,6 +15,10 @@ type ProductoOpcion = {
   codigo: string;
   nombre: string;
   activo: boolean;
+  familia?: string;
+  presentacion?: string;
+  imagenId?: string | null;
+  imagenOriginal?: string | null;
 };
 
 type LoteOpcion = {
@@ -64,6 +68,7 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
   const [revisionCodigo, setRevisionCodigo] = useState(0);
   const [estadoCodigo, setEstadoCodigo] = useState<'listo' | 'cargando' | 'error'>('listo');
   const [codigoErrorSugerencia, setCodigoErrorSugerencia] = useState<string | null>(null);
+  const [verificacion, setVerificacion] = useState<{ codigo: string; disponible: boolean | null }>();
 
   const minimoVencimiento = useMemo(
     () => mayorFecha(hoy, sumarDias(elaboradoEl || hoy, 1)),
@@ -102,6 +107,23 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
     };
   }, [codigoAutomatico, elaboradoEl, productoId, revisionCodigo]);
 
+  useEffect(() => {
+    if (codigo.length < 2) return;
+    const controlador = new AbortController();
+    const temporizador = window.setTimeout(async () => {
+      try {
+        const respuesta = await fetch('/api/codigos/lote?codigo=' + encodeURIComponent(codigo), {cache:'no-store',signal:controlador.signal});
+        if (!respuesta.ok) throw new Error('No se pudo verificar.');
+        const datos = await respuesta.json() as { disponible?: boolean };
+        if (!controlador.signal.aborted) setVerificacion({codigo, disponible: datos.disponible ?? null});
+      } catch {
+        if (!controlador.signal.aborted) setVerificacion({codigo, disponible:null});
+      }
+    }, 250);
+    return () => { window.clearTimeout(temporizador); controlador.abort(); };
+  }, [codigo]);
+  const disponible = verificacion?.codigo === codigo ? verificacion.disponible : undefined;
+
   return (
     <form action={registrarLote} className="formulario formulario-modal" onInvalid={manejarInvalido} onInput={limpiarInvalido}>
       <input type="hidden" name="operacionClave" value={operacionClave} />
@@ -114,7 +136,7 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
         <div className="form-grid">
           <div className="campo campo-ancho">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-producto`}>Producto</label><span>Obligatorio</span></div>
-            <SelectorInventario tipo="productos" iniciales={productos.filter(p => p.activo)} id={`${baseId}-producto`} name="productoId" value={productoId} onChange={id => { setProductoId(id); if (codigoAutomatico) setCodigo(''); }} />
+            <SelectorInventario tipo="productos" visual iniciales={productos.filter(p => p.activo)} id={`${baseId}-producto`} name="productoId" value={productoId} onChange={id => { setProductoId(id); if (codigoAutomatico) setCodigo(''); }} />
           </div>
 
           <div className="campo campo-ancho">
@@ -153,9 +175,10 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
               {estadoCodigo === 'error'
                 ? `${codigoErrorSugerencia ?? 'ERROR'} · No se pudo calcular la sugerencia. Escribe el código del lote manualmente.`
                 : codigoAutomatico
-                  ? 'Generado automáticamente como TJ-ZAV-CÓDIGO_PRODUCTO-AAAAMMDD-##. Puedes editarlo, pero debe coincidir con el lote físico/etiquetado.'
+                  ? 'Generado automáticamente como TJ-ZAV-SKU-AAAAMMDD-##, sin duplicar el prefijo ZAV. Puedes editarlo, pero debe coincidir con el lote físico/etiquetado.'
                   : 'Código de lote editado manualmente. Usa “Regenerar” para recuperar la propuesta automática.'}
             </CampoAyuda>
+            {codigo.length >= 2 && <small role="status">{disponible === false ? 'El código ya está utilizado. Regenera la sugerencia o introduce el código físico correcto.' : disponible === true ? 'Código disponible; se volverá a comprobar al guardar.' : disponible === null ? 'No se pudo consultar la disponibilidad; el servidor la comprobará al guardar.' : 'Comprobando disponibilidad…'}</small>}
           </div>
 
           <div className="campo">
@@ -221,7 +244,7 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
       </div>
 
       <div className="modal-acciones">
-        <BotonEnviar disabled={productos.length === 0} confirmacion={{ titulo: 'Registrar lote e ingreso', mensaje: elaboracionHistorica ? 'La fecha de elaboración es anterior a hoy. Confirma que coincide con el lote físico antes de registrar el ingreso y su trazabilidad.' : 'Se creará el lote con su existencia inicial en Producción y Almacenamiento. La operación quedará en la trazabilidad.', confirmar: 'Sí, registrar lote' }}>
+        <BotonEnviar disabled={!productoId || disponible === false || estadoCodigo === "cargando"} confirmacion={{ titulo: 'Registrar lote e ingreso', mensaje: elaboracionHistorica ? 'La fecha de elaboración es anterior a hoy. Confirma que coincide con el lote físico antes de registrar el ingreso y su trazabilidad.' : 'Se creará el lote con su existencia inicial en Producción y Almacenamiento. La operación quedará en la trazabilidad.', confirmar: 'Sí, registrar lote' }}>
           Guardar lote e ingreso
         </BotonEnviar>
       </div>
@@ -229,7 +252,7 @@ export function FormularioNuevoLote({ productos, operacionClave }: { productos: 
   );
 }
 
-export function FormularioCondicionLote({ lotes, operacionClave }: { lotes: LoteOpcion[]; operacionClave: string }) {
+export function FormularioCondicionLote({ lotes, operacionClave, loteInicial }: { lotes: LoteOpcion[]; operacionClave: string; loteInicial?: LoteOpcion }) {
   const baseId = useId();
   return (
     <form action={cambiarCondicionLote} className="formulario formulario-modal" onInvalid={manejarInvalido} onInput={limpiarInvalido}>
@@ -242,7 +265,7 @@ export function FormularioCondicionLote({ lotes, operacionClave }: { lotes: Lote
         <div className="form-grid form-grid-una">
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-lote`}>Lote</label><span>Obligatorio</span></div>
-            <SelectorInventario tipo="lotes" iniciales={lotes} id={`${baseId}-lote`} name="loteId" />
+            {loteInicial ? <><input type="hidden" name="loteId" value={loteInicial.id}/><input id={`${baseId}-lote`} readOnly value={`${loteInicial.codigo} · ${loteInicial.condicion}`}/></> : <SelectorInventario tipo="lotes" iniciales={lotes} id={`${baseId}-lote`} name="loteId" />}
           </div>
           <div className="campo">
             <div className="campo-etiqueta"><label htmlFor={`${baseId}-accion`}>Acción</label><span>Obligatorio</span></div>
