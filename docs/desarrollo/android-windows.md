@@ -1,0 +1,38 @@
+# Compilación Android reproducible en Windows
+
+Estado: candidato en validación. No sustituye el APK oficial ni acredita una compilación Windows completa.
+
+## Requisitos
+
+- Git, Node.js 24, pnpm 12.4.2, JDK 17 y Android Studio. No actualizar Gradle desde avisos del IDE.
+- SDK Manager: Platform-Tools, CMake 3.31.6 (Ninja >= 1.12), plataforma y NDK solicitados por Gradle. Emulador opcional.
+- Windows: LongPathsEnabled=1 y reinicio. Clonar físicamente en C:\z o C:\ZAV, sin espacios. El preparador no modifica el Registro ni instala software global.
+- Cerrar Android Studio antes de preparar. No copiar node_modules de otro clon. El almacén virtual pnpm se acorta a 40 caracteres; para una instalación previa, usar --renovar-dependencias una vez.
+
+## QA para Android Studio
+
+Desde la raíz de un clon limpio:
+
+    node scripts/preparar-android.mjs qa --abrir
+
+En un clon donde ya existe Android generado y dependencias del esquema anterior:
+
+    node scripts/preparar-android.mjs qa --regenerar --renovar-dependencias --abrir
+
+Se usa instalación filtrada congelada y Expo CLI mediante Node desde apps/mobile (evita instalar el backend por accidente). Se conserva el Android anterior y, cuando corresponde, dependencias y .env.local en backups/ (ignorado por Git). No copiar esos respaldos al repositorio. El preparador restaura solamente los cambios conocidos de los scripts de Expo; si hay otros cambios, se detiene. Conserva los cuatro ABI por defecto, para verificar la solución de rutas antes de limitar arquitecturas.
+
+El proceso del IDE recibe CMAKE_VERSION, el destino API y canal explícitos; no abrir otra instancia anterior. En el asistente Build → Generate Signed App Bundle or APK → APK → elegir keystore de pruebas → release → Create. No usar una clave de producción para ensayos. Verificar el paquete bo.zav.gestion.vendedor.qa, versión, firma, instalación y conexión QA antes de escribir datos. Si ya existe un APK QA firmado por otra clave, usar un AVD aparte; no desinstalar la aplicación ni borrar operaciones pendientes. El certificado local no actualiza el APK QA distribuido por CI.
+
+## Release
+
+El preparador reconoce release solo desde main estable y limpio, después de integrar este mantenimiento con autorización. No firma ni publica: el procedimiento oficial conserva sus secretos de firma, controles de SHA y aprobación. Si se realiza una compilación gráfica productiva autorizada, usar exclusivamente el certificado oficial, comprobar identidad/firma contra la versión anterior y nunca instalar una variante firmada con clave de pruebas sobre producción. Un build local no equivale a una publicación. Nunca compartir contraseñas ni claves en Git.
+
+## Actualizaciones
+
+Un solo repositorio para VS Code (raíz) y Android Studio (apps/mobile/android). Cerrar Android Studio antes de cambiar de rama o regenerar. Actualizar con git pull --ff-only en la rama autorizada y preparar nuevamente si cambió el código nativo/configuración o dependencias. Los perfiles se generan uno por vez; no mezclar los APK. El código React Native es compartido, QA y release tienen paquetes y API distintos.
+
+## Validación y limitaciones
+
+Ejecutar node --test scripts/preparar-android.test.mjs y node scripts/verificar-version.mjs --estable. Validar desde Windows real: clon limpio, sincronización, APK firmado QA autónomo, verificación de los ABI y prueba en emulador y celular. Las pruebas de lógica no reemplazan Gradle ni pruebas físicas. Si Ninja falla, conservar el mensaje completo Stat(...) y la ruta efectiva de CMakeCache.txt. No borrar cachés globales, deshabilitar la arquitectura nueva ni degradar dependencias como solución general.
+
+Referencias: https://docs.swmansion.com/react-native-reanimated/docs/guides/building-on-windows/ ; https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html ; https://pnpm.io/settings
