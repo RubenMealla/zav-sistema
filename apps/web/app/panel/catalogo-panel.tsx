@@ -506,6 +506,7 @@ function Editor({
         onInvalid={manejarInvalido}
         onInput={limpiarInvalido}
         onChange={limpiarInvalido}
+        onBlur={limpiarInvalido}
       >
         {grupo !== "familias" && (
           <label className="campo">
@@ -559,7 +560,7 @@ function Editor({
             <CodigoPresentacion key={familiaId} familiaId={familiaId} existente={item?.codigo} />
             <label className="campo">
               Presentación
-              <select name="presentacion" defaultValue={item?.presentacion ?? ""} required>
+              <select aria-label="Presentación" name="presentacion" defaultValue={item?.presentacion ?? ""} required>
                 <option value="">Seleccionar formato comercial</option>
                 {Array.from(new Set([...["Pieza","Paquete","Porción","Barra","Unidad"], ...(item?.presentacion ? [item.presentacion] : [])])).map(v => <option key={v} value={v}>{v}</option>)}
               </select>
@@ -567,7 +568,7 @@ function Editor({
             </label>
             <label className="campo">
               Tipo de empaque
-              <select name="tipoEmpaque" defaultValue={item?.tipoEmpaque ?? ""} required>
+              <select aria-label="Tipo de empaque" name="tipoEmpaque" defaultValue={item?.tipoEmpaque ?? ""} required>
                 <option value="">Seleccionar acondicionamiento</option>
                 {Array.from(new Set([...["Al vacío","Bolsa","Bandeja","Envoltura","Sin empaque","Otro"], ...(item?.tipoEmpaque ? [item.tipoEmpaque] : [])])).map(v => <option key={v} value={v}>{v}</option>)}
               </select>

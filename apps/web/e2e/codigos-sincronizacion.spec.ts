@@ -25,8 +25,8 @@ test('sugiere SKU, preserva el código físico de lote y busca presentaciones cr
   await expect(editor.getByLabel('Código SKU')).toHaveValue(/^SAL-\d+$/);
   const sku = await editor.getByLabel('Código SKU').inputValue();
   await editor.getByRole('combobox', { name: 'Producto comercial' }).selectOption({ label: codigo });
-  await editor.getByLabel('Presentación', { exact: true }).fill('Paquete de ensayo');
-  await editor.getByLabel('Tipo de empaque').fill('Bolsa QA');
+  await editor.getByLabel('Presentación', { exact: true }).selectOption('Paquete');
+  await editor.getByLabel('Tipo de empaque').selectOption('Bolsa');
   await editor.getByLabel('Peso (gramos)').fill('250');
   await editor.getByLabel('Precio (Bs)').fill('5.50');
   await guardarCatalogo(page);

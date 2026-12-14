@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ZAV API
-  version: 1.1.1
+  version: 1.2.0-rc.1
   description: >
     Contrato interactivo de la API REST de ZAV para comprobación manual y automatizada. Usa "Authorize" con un
     JWT obtenido desde POST /api/v1/auth/login. Los cuerpos y parámetros incluyen ejemplos editables para
@@ -28,11 +28,12 @@ paths:
   /api/v1/codigos/producto:
     get:
       tags: [ Catálogo ]
-      summary: Sugerir el siguiente SKU interno (Administrador)
-      description: Usa familiaId del catálogo o familia para compatibilidad anterior, nunca ambos. La sugerencia no reserva el código; el alta valida unicidad y devuelve 409 si otro usuario ya lo registró. No representa registro sanitario ni GTIN.
+      summary: Sugerir o comprobar un SKU interno (Administrador)
+      description: Usa familiaId, familia o codigo (exactamente uno). Con codigo devuelve su disponibilidad, incluidos registros inactivos. La sugerencia no reserva el código; el alta valida unicidad y devuelve 409 si otro usuario ya lo registró. No representa registro sanitario ni GTIN.
       parameters:
         - { in: query, name: familiaId, schema: { type: string, format: uuid } }
         - { in: query, name: familia, schema: { type: string, maxLength: 70 } }
+        - { in: query, name: codigo, schema: { type: string, minLength: 2, maxLength: 40 } }
       responses:
         '200':
           description: Código editable sugerido
@@ -40,11 +41,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [codigo, prefijo, convencion]
+                required: [codigo]
                 properties:
                   codigo: {type: string, example: SAL-001}
                   prefijo: {type: string, example: SAL}
                   convencion: {type: string, enum: [interna]}
+                  disponible: {type: boolean, description: Presente al consultar codigo}
         '400': { $ref: '#/components/responses/Error400' }
         '401': { $ref: '#/components/responses/Error401' }
         '403': { $ref: '#/components/responses/Error403' }
@@ -122,6 +124,16 @@ paths:
         '200':
           description: Sesión iniciada
         '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '500': { $ref: '#/components/responses/Error500' }
+
+  /api/v1/auth/renovar:
+    post:
+      tags: [ Autenticación ]
+      summary: Renovar un JWT vigente por actividad
+      description: Conserva el inicio de sesión firmado y el límite absoluto de 8 horas. No acepta tokens vencidos ni credenciales anteriores a un cambio de contraseña.
+      responses:
+        '200': { description: Nuevo JWT, expiresIn y perfil }
         '401': { $ref: '#/components/responses/Error401' }
         '500': { $ref: '#/components/responses/Error500' }
 

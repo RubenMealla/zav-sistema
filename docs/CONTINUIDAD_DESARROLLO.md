@@ -112,3 +112,7 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 - Web: renovación desde eventos confiables de interacción (puntero, teclado, desplazamiento), limitada a una cada 30 segundos; las actualizaciones automáticas no renuevan. Cookie HttpOnly por sesión y puntero independiente previenen resurrección por respuesta tardía tras cerrar sesión. Landing reutiliza sesión válida. Pruebas visuales y expiración extremo a extremo pendientes. La duración efectiva es 15 minutos desde la última renovación, con diferencia de hasta 30 segundos por limitación de frecuencia.
 
 - Android: renovación por interacción táctil en primer plano y límite de frecuencia, guardado SecureStore serializado para impedir restauración tras logout. No renueva por sondeos periódicos ni en segundo plano. Se mantiene compatibilidad con la API antigua (404 de renovación no borra la sesión). Pendiente prueba de APK en dispositivo y publicación estable autorizada.
+
+### Candidata de ensayo 1.2.0-rc.1 / build 10111
+
+- Se alinea versión de cuatro manifiestos, Expo y ambos OpenAPI; no es una publicación estable. Se adaptan pruebas Playwright a controles select y numéricos y se agregan casos de sesión/usuarios para PostgreSQL aislado de CI. Resultados dirigidos: 10 API y 1 móvil aprobadas, TypeScript de las tres aplicaciones aprobado. Validación integral de CI y APK oficial pendiente. El propietario autorizó superar diez commits solo en esta rama; no hay autorización expresa de merge ni release estable. Producción conserva 1.1.1/10110.

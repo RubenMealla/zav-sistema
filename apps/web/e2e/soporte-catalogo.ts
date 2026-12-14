@@ -57,10 +57,10 @@ export async function crearPresentacionWeb(
   await editor.getByLabel("Código SKU", { exact: true }).fill(codigo);
   await editor
     .getByLabel("Presentación", { exact: true })
-    .fill("Paquete de prueba");
+    .selectOption("Paquete");
   await editor
     .getByLabel("Tipo de empaque", { exact: true })
-    .fill("Empaque QA");
+    .selectOption("Bolsa");
   await editor.getByLabel("Peso (gramos)", { exact: true }).fill(peso);
   await editor.getByLabel("Precio (Bs)", { exact: true }).fill(precio);
   await editor

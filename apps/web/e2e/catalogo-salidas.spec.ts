@@ -428,8 +428,8 @@ test("formularios rechazan nombres, códigos y precios inválidos y reinician se
   await producto.selectOption({ label: "Salchicha Tipo Viena" });
   await editor
     .getByLabel("Presentación", { exact: true })
-    .fill("Paquete 500 g");
-  await editor.getByLabel("Tipo de empaque", { exact: true }).fill("Bolsa");
+    .selectOption("Paquete");
+  await editor.getByLabel("Tipo de empaque", { exact: true }).selectOption("Bolsa");
   await editor.getByLabel("Peso (gramos)", { exact: true }).fill("500");
   await editor.getByLabel("Precio (Bs)", { exact: true }).fill("27.50");
   for (const codigo of ["NO VALIDO", "_SKU", "A", "SKU/QA", "SKU@QA"]) {
@@ -443,7 +443,7 @@ test("formularios rechazan nombres, códigos y precios inválidos y reinician se
     ).toBe(false);
   }
   await editor.getByLabel("Código SKU", { exact: true }).fill("ZAV-500.QA_01");
-  for (const precio of ["-2", "2.345", "dos"]) {
+  for (const precio of ["-2", "2.345"]) {
     await editor.getByLabel("Precio (Bs)", { exact: true }).fill(precio);
     expect(
       await editor
@@ -451,7 +451,11 @@ test("formularios rechazan nombres, códigos y precios inválidos y reinician se
         .evaluate((e) => (e as HTMLFormElement).checkValidity()),
     ).toBe(false);
   }
-  await editor.getByLabel("Precio (Bs)", { exact: true }).fill("27.50");
+  const campoPrecio=editor.getByLabel("Precio (Bs)", {exact:true});
+  await campoPrecio.fill("");
+  await campoPrecio.pressSequentially("dos");
+  expect(await campoPrecio.evaluate(e=>(e as HTMLInputElement).validity.valid)).toBe(false);
+  await campoPrecio.fill("27.50");
   expect(
     await editor
       .locator("form")

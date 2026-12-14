@@ -52,7 +52,6 @@ export function manejarInvalido(evento: FormEvent<HTMLFormElement>) {
   if (!esControl(control)) return;
   control.setCustomValidity('');
   const detalle=`VALIDACIÓN · ${mensaje(control)}`;
-  control.setCustomValidity(detalle);
   mostrarMensaje(control,detalle);
 }
 export function limpiarInvalido(evento: FormEvent<HTMLFormElement>) {
