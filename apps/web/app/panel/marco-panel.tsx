@@ -7,7 +7,7 @@ import { Marca } from '../componentes/marca';
 import { ActualizacionPanel } from './actualizacion-panel';
 import { VERSION_WEB } from '../lib/version';
 
-export type Vista = 'catalogo' | 'venta-directa' | 'custodia' | 'resumen' | 'productos' | 'lotes' | 'condiciones' | 'movimientos' | 'pedidos' | 'distribucion';
+export type Vista = 'catalogo' | 'venta-directa' | 'custodia' | 'resumen' | 'productos' | 'lotes' | 'condiciones' | 'movimientos' | 'pedidos' | 'distribucion' | 'clientes' | 'usuarios';
 type VistaConfig = { titulo: string; descripcion: string; icono: 'inicio' | 'producto' | 'lote' | 'condicion' | 'movimiento' | 'ubicacion' };
 export const vistas: Record<Vista, VistaConfig> = {
   resumen: { titulo: 'Resumen', descripcion: 'Inventario, condición y configuración operativa.', icono: 'inicio' },
@@ -18,6 +18,8 @@ export const vistas: Record<Vista, VistaConfig> = {
   lotes: { titulo: 'Lotes', descripcion: 'Existencias, condición y vencimientos.', icono: 'lote' },
   condiciones: { titulo: 'Condiciones', descripcion: 'Liberación, bloqueo y auditoría.', icono: 'condicion' },
   movimientos: { titulo: 'Movimientos', descripcion: 'Traslados e historial de inventario.', icono: 'movimiento' },
+  clientes: { titulo: 'Clientes', descripcion: 'Consulta de clientes registrados por vendedores.', icono: 'ubicacion' },
+  usuarios: { titulo: 'Usuarios', descripcion: 'Cuentas, contraseñas y estado de acceso.', icono: 'condicion' },
   pedidos: { titulo: 'Pedidos', descripcion: 'Auditoría de pedidos y responsables.', icono: 'movimiento' },
   distribucion: { titulo: 'Distribución', descripcion: 'Ubicación de salida usada para organizar los repartos.', icono: 'ubicacion' },
 };
@@ -79,7 +81,7 @@ export function MarcoPanel({ vista, perfil, children }: {
             <h1>{vistas[vista].titulo}</h1>
             <p>{vistas[vista].descripcion}</p>
           </div>
-          {!["catalogo", "productos", "venta-directa", "custodia"].includes(vista) && <ActualizacionPanel />}
+          {!["catalogo", "productos", "venta-directa", "custodia", "clientes", "usuarios"].includes(vista) && <ActualizacionPanel />}
           <div className="topbar-perfil">
             <span className="topbar-avatar" aria-hidden="true">{inicial}</span>
             <div><strong>{perfil.nombre}</strong><span>Administrador</span></div>

@@ -1,3 +1,4 @@
+import { PersonasPanel } from './personas-panel';
 import { CatalogoPanel } from './catalogo-panel';
 import { OperacionesPanel } from './operaciones-panel';
 import { MarcoPanel, vistas, type Vista } from './marco-panel';
@@ -244,6 +245,7 @@ export default async function Panel({
   }
   if (perfil.datos.rol !== 'ADMINISTRADOR') redirect('/acceso?error=permisos&codigo=403');
 
+  if(vista==='clientes'||vista==='usuarios') return <MarcoPanel vista={vista} perfil={perfil.datos}><div className="vista-contenido"><PersonasPanel key={vista} modo={vista} actor={perfil.datos.identificador}/></div></MarcoPanel>;
   if(vista==='catalogo'||vista==='productos') return <MarcoPanel vista="catalogo" perfil={perfil.datos}><div className="vista-contenido vista-catalogo"><CatalogoPanel/></div></MarcoPanel>;
   if(vista==='venta-directa'||vista==='custodia') return <MarcoPanel vista={vista} perfil={perfil.datos}><div className={`vista-contenido vista-${vista}`}><OperacionesPanel key={vista} modo={vista} usuario={perfil.datos.identificador}/></div></MarcoPanel>;
 

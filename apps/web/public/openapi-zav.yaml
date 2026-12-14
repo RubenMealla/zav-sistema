@@ -417,11 +417,73 @@ paths:
         '409': { $ref: '#/components/responses/Error409' }
         '500': { $ref: '#/components/responses/Error500' }
 
+  /api/v1/admin/usuarios:
+    get:
+      tags: [ Administración ]
+      summary: Listar usuarios sin credenciales
+      description: Solo ADMINISTRADOR. No devuelve hashes.
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: activo, in: query, schema: { type: string, enum: ['true', 'false', todos] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Lista paginada de usuarios }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+    post:
+      tags: [ Administración ]
+      summary: Crear usuario
+      description: Solo ADMINISTRADOR. Contraseña de 12 a 128 caracteres.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, identificador, contrasena, rol]
+              properties:
+                nombre: { type: string, maxLength: 120 }
+                identificador: { type: string, minLength: 3, maxLength: 120 }
+                contrasena: { type: string, format: password, minLength: 12, maxLength: 128 }
+                rol: { type: string, enum: [ADMINISTRADOR, VENDEDOR] }
+                activo: { type: boolean }
+      responses:
+        '201': { description: Usuario creado sin credenciales }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /api/v1/admin/usuarios/{id}:
+    patch:
+      tags: [ Administración ]
+      summary: Editar usuario, cambiar contraseña o activar/desactivar
+      description: Solo ADMINISTRADOR. No cambia rol histórico ni elimina filas.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre: { type: string, maxLength: 120 }
+                identificador: { type: string, minLength: 3, maxLength: 120 }
+                contrasena: { type: string, format: password, minLength: 12, maxLength: 128 }
+                activo: { type: boolean }
+      responses:
+        '200': { description: Usuario actualizado sin credenciales }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+
   /api/v1/clientes:
     get:
       tags: [ Clientes ]
       summary: Listar clientes
-      description: Requiere rol VENDEDOR.
+      description: Requiere rol ADMINISTRADOR o VENDEDOR.
       responses:
         '200': { description: Lista paginada }
         '400': { $ref: '#/components/responses/Error400' }
@@ -463,7 +525,7 @@ paths:
     get:
       tags: [ Clientes ]
       summary: Consultar cliente
-      description: Requiere rol VENDEDOR.
+      description: Requiere rol ADMINISTRADOR o VENDEDOR.
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       responses:
         '200': { description: Cliente }

@@ -96,3 +96,7 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 
 - Confirmado por el propietario: APK QA manual bcbc23e funciona en emulador; heap local 3072m, metaspace 768m, 2 workers, parallel false. Pendiente automatizar el ajuste. Rama abierta con excepción al límite de commits durante ensayos.
 - Volver desde el sitio público reutiliza la sesión válida; enlace explícito en panel. Avisos con identidad por operación, no por renderizado, y limpieza de parámetros. Swagger muestra origen efectivo. Sin cambios de esquema ni de producción. Sesión deslizante, catálogo y administración se verifican en lotes separados.
+
+### Administración de personas durante ensayo
+
+- Se incorporan usuarios (creación, consulta, edición de nombre/identificador, contraseña Argon2id y estado), con proyección sin hash, rol histórico inmutable y protección transaccional del administrador activo. Consulta de clientes por ambos roles; escritura exclusiva de vendedor. Panel paginado y contraseña con visibilidad y confirmación. Sin alterar tablas. Revocación inmediata de JWT tras cambio de contraseña y renovación por actividad se tratan en el lote de autenticación; no se afirma resuelto todavía.
