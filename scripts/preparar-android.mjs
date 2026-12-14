@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validarOrigenApi } from '../apps/mobile/src/lib/direccion-api.ts';
 
@@ -23,7 +23,15 @@ export function perfilAndroid(canal) {
 }
 
 export function validarRutaWindows(ruta) {
-  if (!/^[a-z]:\\[^\\\s]{1,8}\\?$/i.test(ruta)) throw new Error('Usa un clon en una ruta corta sin espacios, como C:\\z o C:\\ZAV. No muevas node_modules.');
+  if (!/^[a-z]:\\/i.test(ruta) || !win32.isAbsolute(ruta)) throw new Error('Usa una ruta local de Windows, no una ruta de red.');
+  if (/\s/.test(ruta)) throw new Error('La ruta del repositorio no debe contener espacios para esta compilación.');
+  return ruta.length > 12 ? 'Ruta extensa: se comprobará la compilación con el almacén virtual acortado. No es necesario clonar otra copia.' : '';
+}
+
+export function comandoInstalacion(hayWebOApi) {
+  return hayWebOApi
+    ? 'pnpm install --frozen-lockfile --prefer-offline'
+    : 'pnpm --filter @zav/mobile... install --frozen-lockfile --prefer-offline';
 }
 
 export function ajustarGradleProperties(texto) {
@@ -48,13 +56,14 @@ function ejecutar(cmd, args, opts = {}) {
 
 function preparar() {
   const [canal, ...opciones] = process.argv.slice(2);
-  const permitidas = ['--regenerar', '--renovar-dependencias', '--abrir'];
+  const permitidas = ['--regenerar', '--renovar-dependencias', '--abrir', '--diagnostico'];
   if (opciones.some(o => !permitidas.includes(o))) throw new Error('Opciones: ' + permitidas.join(', '));
   const perfil = perfilAndroid(canal);
   if (process.platform !== 'win32') throw new Error('Preparador gráfico para Windows. Linux conserva el procedimiento CI.');
-  validarRutaWindows(raiz);
+  const avisoRuta = validarRutaWindows(raiz);
+  if (avisoRuta) console.warn(avisoRuta);
   if (process.versions.node.split('.')[0] !== '24') throw new Error('Se requiere Node.js 24.');
-  if (ejecutar('git', ['status', '--porcelain'])) throw new Error('Árbol de trabajo con cambios. Revisarlos y conservarlos antes de preparar.');
+  if (!opciones.includes('--diagnostico') && ejecutar('git', ['status', '--porcelain'])) throw new Error('Árbol de trabajo con cambios. Revisarlos y conservarlos antes de preparar.');
   if (canal === 'release') {
     if (ejecutar('git', ['branch', '--show-current']) !== 'main') throw new Error('Release local solo desde main estable.');
     ejecutar(process.execPath, ['scripts/verificar-version.mjs', '--estable'], { stdio: 'inherit' });
@@ -74,6 +83,23 @@ function preparar() {
   if (!(mayor > 1 || (mayor === 1 && menor >= 12))) throw new Error('Se requiere Ninja >= 1.12.');
   const registro = ejecutar('reg.exe', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem', '/v', 'LongPathsEnabled']);
   if (!/LongPathsEnabled\s+REG_DWORD\s+0x1\b/i.test(registro)) throw new Error('Habilita LongPathsEnabled=1 en Windows y reinicia.');
+  const hayWebOApi = ['api', 'web'].some(a => existsSync(join(raiz, 'apps', a, 'node_modules')));
+  if (opciones.includes('--diagnostico')) {
+    console.log('Repositorio: ' + raiz);
+    console.log('Rama: ' + ejecutar('git', ['branch', '--show-current']));
+    console.log('SHA: ' + ejecutar('git', ['rev-parse', 'HEAD']));
+    console.log('Estado Git: ' + (ejecutar('git', ['status', '--short']) || 'limpio'));
+    console.log('SDK: ' + sdk + ' | Ninja: ' + ninjaVersion + ' | Java 17');
+    console.log('Android generado: ' + existsSync(android));
+    console.log('Dependencias de API/web presentes: ' + hayWebOApi);
+    console.log('Instalación prevista: ' + comandoInstalacion(hayWebOApi));
+    try {
+      console.log('Worklets: ' + createRequire(join(movil, 'package.json')).resolve('react-native-worklets/package.json'));
+    } catch {
+      console.log('Worklets aún no instalado.');
+    }
+    return;
+  }
   const procesos = ejecutar('tasklist.exe', ['/FI', 'IMAGENAME eq studio64.exe', '/FO', 'CSV', '/NH']);
   if (/"studio64\.exe"/i.test(procesos)) throw new Error('Cierra todas las ventanas de Android Studio antes de preparar.');
   const studio = process.env.ZAV_ANDROID_STUDIO || join(process.env.ProgramFiles, 'Android', 'Android Studio', 'bin', 'studio64.exe');
@@ -89,13 +115,46 @@ function preparar() {
       console.log('Respaldo privado: ' + join(respaldo, nombre));
     }
   }
-  // Conservar la instalación anterior si se solicita una renovación del layout pnpm.
-  if (opciones.includes('--renovar-dependencias')) {
-    for (const [ruta, nombre] of [[join(raiz, 'node_modules'), 'node_modules'], ...['api', 'web', 'mobile'].map(a => [join(raiz, 'apps', a, 'node_modules'), a + '-node_modules'])]) {
-      conservar(ruta, nombre);
-    }
+  // La instalación compartida no debe dejar sin dependencias a API o web.
+  const rutas = [[join(raiz, 'node_modules'), 'node_modules'], ...['api', 'web', 'mobile'].map(a => [join(raiz, 'apps', a, 'node_modules'), a + '-node_modules'])];
+  const movidas = [];
+  const renovar = opciones.includes('--renovar-dependencias');
+  const instalacion = comandoInstalacion(hayWebOApi);
+  if (!renovar && hayWebOApi) {
+    throw new Error('Hay dependencias compartidas existentes. Para prepararlas con respaldo usa --renovar-dependencias. Antes detén API, web y Metro.');
   }
-  ejecutar('cmd.exe', ['/d', '/c', 'pnpm --filter @zav/mobile... install --frozen-lockfile --prefer-offline'], { stdio: 'inherit', env: entorno });
+  let renovacionCompleta = false;
+  try {
+    if (renovar) {
+      for (const [ruta, nombre] of rutas) {
+        if (existsSync(ruta)) {
+          conservar(ruta, nombre);
+          movidas.push([ruta, nombre]);
+        }
+      }
+      renovacionCompleta = true;
+    }
+    ejecutar('cmd.exe', ['/d', '/c', instalacion], { stdio: 'inherit', env: entorno });
+    const req = createRequire(join(movil, 'package.json'));
+    req.resolve('expo/package.json');
+    req.resolve('react-native-worklets/package.json');
+    if (hayWebOApi) {
+      ejecutar(process.execPath, ['-e', "const r=require('node:module').createRequire(require('node:path').resolve('apps/api/package.json'));r('argon2').hash('prueba-local').catch(e=>{console.error(e);process.exitCode=1})"], { stdio: 'inherit' });
+      createRequire(join(raiz, 'apps', 'web', 'package.json')).resolve('next/package.json');
+    }
+  } catch (error) {
+    if (renovar) {
+      // No eliminar archivos previos: apartar la instalación fallida y devolver las rutas originales.
+      for (const [ruta, nombre] of rutas) {
+        if (renovacionCompleta && existsSync(ruta)) conservar(ruta, 'fallida-' + nombre);
+      }
+      for (const [ruta, nombre] of movidas.reverse()) {
+        renameSync(join(respaldo, nombre), ruta);
+      }
+      console.error('Se restauraron las carpetas anteriores de dependencias. Respaldo: ' + respaldo);
+    }
+    throw error;
+  }
   const req = createRequire(join(movil, 'package.json'));
   const expoPackage = req.resolve('expo/package.json');
   const bin = req(expoPackage).bin;

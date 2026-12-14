@@ -6,10 +6,16 @@ Estado: candidato en validación. No sustituye el APK oficial ni acredita una co
 
 - Git, Node.js 24, pnpm 12.4.2, JDK 17 y Android Studio. No actualizar Gradle desde avisos del IDE.
 - SDK Manager: Platform-Tools, CMake 3.31.6 (Ninja >= 1.12), plataforma y NDK solicitados por Gradle. Emulador opcional.
-- Windows: LongPathsEnabled=1 y reinicio. Clonar físicamente en C:\z o C:\ZAV, sin espacios. El preparador no modifica el Registro ni instala software global.
+- Windows: LongPathsEnabled=1 y reinicio. Se admite la carpeta original del repositorio (ruta local sin espacios). Se advierte sobre rutas largas; C:\z es solo una alternativa diagnóstica, no una obligación. El preparador no modifica el Registro ni instala software global.
 - Cerrar Android Studio antes de preparar. No copiar node_modules de otro clon. El almacén virtual pnpm se acorta a 40 caracteres; para una instalación previa, usar --renovar-dependencias una vez.
 
 ## QA para Android Studio
+
+Antes de modificar archivos, desde la raíz del repositorio:
+
+    node scripts/preparar-android.mjs qa --diagnostico
+
+El diagnóstico es de solo lectura. Informa ruta, rama, SHA, SDK, Worklets e instalación prevista. Detener servidores API/web/Metro y cerrar Android Studio antes de renovar dependencias.
 
 Desde la raíz de un clon limpio:
 
@@ -19,7 +25,7 @@ En un clon donde ya existe Android generado y dependencias del esquema anterior:
 
     node scripts/preparar-android.mjs qa --regenerar --renovar-dependencias --abrir
 
-Se usa instalación filtrada congelada y Expo CLI mediante Node desde apps/mobile (evita instalar el backend por accidente). Se conserva el Android anterior y, cuando corresponde, dependencias y .env.local en backups/ (ignorado por Git). No copiar esos respaldos al repositorio. El preparador restaura solamente los cambios conocidos de los scripts de Expo; si hay otros cambios, se detiene. Conserva los cuatro ABI por defecto, para verificar la solución de rutas antes de limitar arquitecturas.
+En un clon dedicado al móvil se usa instalación filtrada congelada. Si existen dependencias de API/web, se exige renovación con respaldo y se reinstala el workspace completo sin cambiar el lockfile; se comprueban Argon2 y Next. Si falla, se aparta la instalación fallida y se devuelven las carpetas originales. Expo CLI se ejecuta mediante Node desde apps/mobile. No se modifica .env de API/web ni bases de datos. Se conserva el Android anterior y, cuando corresponde, dependencias y .env.local en backups/ (ignorado por Git). No copiar esos respaldos al repositorio. El preparador restaura solamente los cambios conocidos de los scripts de Expo; si hay otros cambios, se detiene. Conserva los cuatro ABI por defecto, para verificar la solución de rutas antes de limitar arquitecturas.
 
 El proceso del IDE recibe CMAKE_VERSION, el destino API y canal explícitos; no abrir otra instancia anterior. En el asistente Build → Generate Signed App Bundle or APK → APK → elegir keystore de pruebas → release → Create. No usar una clave de producción para ensayos. Verificar el paquete bo.zav.gestion.vendedor.qa, versión, firma, instalación y conexión QA antes de escribir datos. Si ya existe un APK QA firmado por otra clave, usar un AVD aparte; no desinstalar la aplicación ni borrar operaciones pendientes. El certificado local no actualiza el APK QA distribuido por CI.
 

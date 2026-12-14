@@ -59,3 +59,10 @@ Revisión de avisos del issue #72: el aviso bajo de deepmerge [GHSA-gcqx-w48m-w2
 - Rama autorizada `mantenimiento/compilacion-android-reproducible`, base `fe70f7e4216d0734979c40d1b17ff201ec083fdc`, producción 1.1.1/build 10110 intacta. Primer lote (1 de 10). No se distribuye un nuevo APK ni se cambia versión en este lote.
 - En Windows: instalación filtrada del móvil correcta, Expo Prebuild generado, sincronización exitosa desde C:\z con JDK 17 y CMake 3.31.6; firma de ensayo creada por propietario. Falló la variante release de Worklets/Ninja para armeabi-v7a; mensaje Stat incompleto, no se confirma la causa exacta. Se acortan rutas del almacén virtual pnpm, se conserva configuración generada y se incorpora preparación verificable con perfiles QA/release, sin exponer firma ni cambiar APIs. No se reduce ABI.
 - Guía `docs/desarrollo/android-windows.md`. Pruebas de lógica incorporadas; CI y validación Windows real pendientes. No atribuir éxito de sincronización previa a este SHA. Siguiente paso: preparar C:\z desde la rama, conservar configuración local anterior y probar APK firmado QA autónomo. Mantener producción, worktrees, respaldos y certificados.
+
+
+### Lote 2: conservar el repositorio de trabajo original
+
+- El propietario solicita mantener su carpeta habitual de VS Code. Se elimina la obligación de clonar en C:\z: el preparador acepta rutas locales sin espacios, advierte si son extensas y añade diagnóstico sin cambios. La reducción de rutas pnpm sigue siendo una hipótesis de solución, no un APK certificado.
+- Si API/web tienen dependencias instaladas, se requiere renovación con respaldo, instalación completa congelada y verificación Argon2/Next; ante fallo se aparta la nueva instalación y se restauran las carpetas anteriores. No se modifican configuraciones API/web, datos, firmas ni producción. No borrar C:\z ni respaldos.
+- Sobre bf7ce9f se aprobaron 4 pruebas de lógica, sintaxis, versiones y control de archivos (401) en clon Linux/Node 24.24.0. La instalación del sandbox no terminó antes de expirar; no se da por aprobada. Validar el nuevo SHA y ejecutar primero diagnóstico en Windows. Segundo commit de 10, sin cambio de versión.
